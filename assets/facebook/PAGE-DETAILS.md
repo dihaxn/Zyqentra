@@ -31,7 +31,13 @@ zyqentralabs
 Fallbacks: `zyqentra.labs`, `zyqentralabslk`, `zyqentra`. Use the same handle on Instagram,
 LinkedIn and TikTok so people find the same name everywhere.
 
-**Bio** (limit 101 characters; this is 95)
+**Bio as applied on 2026-12-06** (the Page's bio box allows 255 characters; this is 194)
+
+```
+Zyqentra Labs (formerly CeyloLabs) is a Sri Lankan digital agency building fast, modern websites, web apps and AI integrations. We help businesses automate work, reach customers online and grow.
+```
+
+**Short bio** (for places with a 101 character limit, such as Instagram-style intros; this is 95)
 
 ```
 Web development, AI integrations and digital solutions from Sri Lanka. Let’s build what’s next.
@@ -145,13 +151,16 @@ Have a project in mind? Send us a message.
 
 ## 4. How to apply it (about 10 minutes)
 
+Status on 2026-12-06: profile picture, cover photo and bio are live. Username and name change
+are waiting for the owner's password. Services, contact fields and the announcement post are
+still to do.
+
 Do these while switched into the Page (profile menu, top right, then the Page).
 
 1. **Name.** Settings & privacy > Settings > Page setup > Name. Enter `Zyqentra Labs`, review, and
-   request the change. Facebook reviews name changes; a full rename like this one can take a few
-   days and can be declined, and you may not be able to change the name again right away. If it
-   is declined, appeal and mention that the business rebranded. The steps below do not depend on
-   the review.
+   submit it for approval. Facebook asks for your password, reviews the change, may tell
+   followers about it, and locks the name for 60 days afterwards. If it is declined, appeal and
+   mention that the business rebranded. The steps below do not depend on the review.
 2. **Username.** Same screen, Username. Enter `zyqentralabs`. The Page link becomes
    `facebook.com/zyqentralabs`.
 3. **Profile picture.** On the Page, click the camera icon on the picture > Upload photo >
