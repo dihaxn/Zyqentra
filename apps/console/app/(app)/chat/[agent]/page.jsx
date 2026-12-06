@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { loadChat } from '../../../../lib/team-data.mjs';
-import { TEAM, teamMember } from '../../../../lib/team.mjs';
+import { TEAM, TIER_LABELS, teamMember } from '../../../../lib/team.mjs';
 import { Avatar, GatewayError } from '../../../ui';
 import { ChatPanel } from '../chat-panel';
 
@@ -30,7 +30,10 @@ export default async function ChatPage({ params }) {
           <Avatar agent={agent} size="md" busy={Boolean(chat?.busy)} />
           <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight">{agent.name}</h1>
-            <p className="truncate text-sm text-stone-500 dark:text-stone-400">{agent.role}</p>
+            <p className="truncate text-sm text-stone-500 dark:text-stone-400">
+              {agent.role}
+              <span className="hidden sm:inline"> · {TIER_LABELS[agent.tier]}</span>
+            </p>
           </div>
         </div>
         {/* On small screens the crew rail is hidden, so switch agents here. */}

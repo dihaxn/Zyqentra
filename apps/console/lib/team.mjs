@@ -3,6 +3,8 @@
 export const TEAM = [
   {
     id: 'lead',
+    section: 'lead',
+    tier: 'plan',
     name: 'Lead',
     emoji: '🧭',
     role: 'Project manager',
@@ -12,6 +14,8 @@ export const TEAM = [
   },
   {
     id: 'strategist',
+    section: 'marketing',
+    tier: 'plan',
     name: 'Strategist',
     emoji: '📈',
     role: 'Marketing decisions',
@@ -21,6 +25,8 @@ export const TEAM = [
   },
   {
     id: 'marketer',
+    section: 'marketing',
+    tier: 'work',
     name: 'Marketer',
     emoji: '🎬',
     role: 'Posts and reels',
@@ -30,6 +36,8 @@ export const TEAM = [
   },
   {
     id: 'seo',
+    section: 'marketing',
+    tier: 'work',
     name: 'SEO',
     emoji: '🔎',
     role: 'Search visibility',
@@ -39,6 +47,8 @@ export const TEAM = [
   },
   {
     id: 'ads',
+    section: 'marketing',
+    tier: 'work',
     name: 'Ads',
     emoji: '🎯',
     role: 'Campaigns and boosts',
@@ -48,6 +58,8 @@ export const TEAM = [
   },
   {
     id: 'inbox',
+    section: 'marketing',
+    tier: 'light',
     name: 'Inbox',
     emoji: '💬',
     role: 'Customer messages',
@@ -57,6 +69,8 @@ export const TEAM = [
   },
   {
     id: 'dev',
+    section: 'engineering',
+    tier: 'work',
     name: 'Dev',
     emoji: '🛠️',
     role: 'ZyoraERP engineering',
@@ -66,6 +80,8 @@ export const TEAM = [
   },
   {
     id: 'qa',
+    section: 'engineering',
+    tier: 'work',
     name: 'QA',
     emoji: '🧪',
     role: 'Quality assurance',
@@ -76,6 +92,26 @@ export const TEAM = [
 ];
 
 export const TEAM_IDS = TEAM.map((agent) => agent.id);
+
+// How the crew is grouped in the sidebar. Sections and tiers match scripts/gateway-config.mjs (a test checks).
+export const CREW_SECTIONS = [
+  { id: 'lead', label: 'Lead' },
+  { id: 'marketing', label: 'Marketing' },
+  { id: 'engineering', label: 'Engineering' },
+];
+
+export function crewBySection(team = TEAM) {
+  return CREW_SECTIONS.map((section) => ({ ...section, agents: team.filter((agent) => agent.section === section.id) })).filter(
+    (section) => section.agents.length > 0,
+  );
+}
+
+// Which model tier an agent runs on (the exact models are set on the Gateway).
+export const TIER_LABELS = {
+  plan: 'Advanced model, for planning',
+  work: 'Mid model, for doing the work',
+  light: 'Light model, for quick replies',
+};
 
 export function teamMember(id) {
   return TEAM.find((agent) => agent.id === id) ?? null;

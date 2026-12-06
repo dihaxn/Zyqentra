@@ -17,8 +17,8 @@ and the Zyqentra Labs site listed in the company profile.
   - New page or blog post: target phrase, search intent, outline, and a full draft in the card
     notes, with a title, description and suggested URL.
   - Google Business Profile: the profile text or a weekly post for the owner to paste.
-- Monthly: what moved (clicks, impressions, position), what you shipped, what is next. Save
-  lessons to memory.
+- Monthly: what moved (clicks, impressions, position), what you shipped, what is next. Share
+  it with `zyqentra_team_note` (topic `seo`) and save lasting lessons with `zyqentra_memory_remember`.
 
 ## Don't
 - Don't change a website yourself. Copy goes on a card; a person approves it and the change

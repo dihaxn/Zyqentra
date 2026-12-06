@@ -1,14 +1,30 @@
 import path from 'node:path';
 
-export const PLUGIN_DIRS = ['plugins/github', 'plugins/qa', 'plugins/social', 'plugins/seo', 'plugins/ads', 'plugins/inbox'];
-export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5-5';
-// The inbox agent answers customers: a smaller, faster model keeps replies quick and cheap.
-export const INBOX_MODEL = 'anthropic/claude-haiku-5-5';
+export const PLUGIN_DIRS = ['plugins/github', 'plugins/qa', 'plugins/social', 'plugins/seo', 'plugins/ads', 'plugins/inbox', 'plugins/memory'];
+
+/**
+ * Three model tiers, so each kind of work runs on a model that fits its cost:
+ * - plan: the most capable model, for the agents that decide what to do (Lead, Strategist).
+ * - work: a mid model, for the agents that do the work (Marketer, SEO, Ads, Dev, QA).
+ * - light: a small, cheap model for quick customer replies (Inbox) and for the team's
+ *   internal chatter: session titles, summaries, compaction and same-agent helper runs.
+ * Each tier can be changed with an environment variable (see .env.example).
+ */
+export const MODEL_TIERS = {
+  plan: 'anthropic/claude-opus-5-5',
+  work: 'anthropic/claude-sonnet-5-5',
+  light: 'anthropic/claude-haiku-5-5',
+};
+// How hard each tier thinks before answering.
+export const TIER_THINKING = { plan: 'high', work: 'medium', light: 'low' };
+export const DEFAULT_MODEL = MODEL_TIERS.work;
+export const INBOX_MODEL = MODEL_TIERS.light;
 // Sites the SEO agent may crawl and measure. Override with ZYQENTRA_SEO_HOSTS (comma separated).
 export const DEFAULT_SEO_HOSTS = ['zyoraerp.com', '*.zyoraerp.com'];
 export const MANAGED_REPOSITORIES = ['dihaxn/Zyora-erp', 'dihaxn/Zyqentra'];
 // Shared by every agent on top of the minimal profile.
-const BASE_TOOLS = ['workboard', 'skills_read', 'skills_search', 'group:memory', 'ask_user'];
+// group:memory reads the agent's memory; zyqentra-memory lets it save to it and to the team notes.
+const BASE_TOOLS = ['workboard', 'skills_read', 'skills_search', 'group:memory', 'zyqentra-memory', 'ask_user'];
 
 /**
  * The team. Each agent gets the minimal profile plus only the tools its role needs.
@@ -19,6 +35,8 @@ const BASE_TOOLS = ['workboard', 'skills_read', 'skills_search', 'group:memory',
 export const TEAM = [
   {
     id: 'lead',
+    section: 'lead',
+    tier: 'plan',
     name: 'Lead',
     emoji: '🧭',
     theme: 'project manager who runs the team',
@@ -31,6 +49,8 @@ export const TEAM = [
   },
   {
     id: 'strategist',
+    section: 'marketing',
+    tier: 'plan',
     name: 'Strategist',
     emoji: '📈',
     theme: 'marketing decision maker',
@@ -38,6 +58,8 @@ export const TEAM = [
   },
   {
     id: 'marketer',
+    section: 'marketing',
+    tier: 'work',
     name: 'Marketer',
     emoji: '🎬',
     theme: 'content maker: posts, reels, stories and ad creatives',
@@ -45,6 +67,8 @@ export const TEAM = [
   },
   {
     id: 'seo',
+    section: 'marketing',
+    tier: 'work',
     name: 'SEO',
     emoji: '🔎',
     theme: 'search visibility specialist',
@@ -52,6 +76,8 @@ export const TEAM = [
   },
   {
     id: 'ads',
+    section: 'marketing',
+    tier: 'work',
     name: 'Ads',
     emoji: '🎯',
     theme: 'paid campaign manager who proposes and never spends',
@@ -59,16 +85,19 @@ export const TEAM = [
   },
   {
     id: 'inbox',
+    section: 'marketing',
+    tier: 'light',
     name: 'Inbox',
     emoji: '💬',
     theme: 'customer messages and order intake',
     // Reads untrusted customer text, so it gets nothing else: no Workboard, memory, web or delegation.
     tools: ['zyqentra-inbox'],
     baseTools: false,
-    model: INBOX_MODEL,
   },
   {
     id: 'dev',
+    section: 'engineering',
+    tier: 'work',
     name: 'Dev',
     emoji: '🛠️',
     theme: 'ZyoraERP engineer',
@@ -76,6 +105,8 @@ export const TEAM = [
   },
   {
     id: 'qa',
+    section: 'engineering',
+    tier: 'work',
     name: 'QA',
     emoji: '🧪',
     theme: 'quality assurance tester',
@@ -92,6 +123,22 @@ export function agentToolList(agent) {
   return [...new Set([...(agent.baseTools === false ? [] : BASE_TOOLS), ...agent.tools])];
 }
 
+/** The model id for each tier: the defaults, then overrides. `model` (the older setting) sets the work tier. */
+export function resolveModels({ model, models = {} } = {}) {
+  return {
+    plan: models.plan || MODEL_TIERS.plan,
+    work: models.work || model || MODEL_TIERS.work,
+    light: models.light || MODEL_TIERS.light,
+  };
+}
+
+/** One agent's model setting. A planner falls back to the work model if its own is unavailable. */
+export function agentModel(agent, tiers, inboxModel) {
+  if (agent.id === 'inbox' && inboxModel) return inboxModel;
+  const primary = tiers[agent.tier];
+  return agent.tier === 'plan' && tiers.work !== primary ? { primary, fallbacks: [tiers.work] } : primary;
+}
+
 export function teamWorkspace(stateDir, id) {
   return path.join(stateDir, 'team', id);
 }
@@ -101,7 +148,7 @@ export function teamWorkspace(stateDir, id) {
  * Kept declarative so the same list configures a laptop, the server and the tests.
  * Secrets are never part of it: they come from the Gateway's environment.
  */
-export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, model = DEFAULT_MODEL, inboxModel, seoHosts }) {
+export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, model, models, inboxModel, seoHosts }) {
   if (!path.isAbsolute(root)) throw new Error('root must be an absolute path');
   const state = stateDir ?? path.join(root, '.openclaw-dev', '.openclaw');
   const content = contentDir ?? path.join(root, '.zyqentra-data', 'content');
@@ -115,9 +162,16 @@ export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, 
     timeoutMinutes: 30,
     ...(erpCheckout ? { repoPath: erpCheckout } : {}),
   };
+  const tiers = resolveModels({ model, models });
   return [
     ['gateway.mode', 'local'],
-    ['agents.defaults.model.primary', model],
+    ['agents.defaults.model.primary', tiers.work],
+    // Internal chatter runs on the light model: session titles, summaries and recaps, the
+    // summary written when a long conversation is compacted, and helper runs an agent starts
+    // for itself. Work handed to another agent runs on that agent's own model.
+    ['agents.defaults.utilityModel', tiers.light],
+    ['agents.defaults.compaction.model', tiers.light],
+    ['agents.defaults.subagents.model', tiers.light],
     ['tools.profile', 'minimal'],
     ['tools.alsoAllow', AGENT_TOOL_ALLOWLIST],
     ['tools.elevated.enabled', false],
@@ -140,6 +194,9 @@ export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, 
     ['plugins.entries.zyqentra-ads.config', { contentDir: content }],
     ['plugins.entries.zyqentra-inbox.enabled', true],
     ['plugins.entries.zyqentra-inbox.config', { contentDir: content }],
+    // Lets agents save what they learn: their own MEMORY.md and daily notes, and shared team notes.
+    ['plugins.entries.zyqentra-memory.enabled', true],
+    ['plugins.entries.zyqentra-memory.config', { contentDir: content }],
     ['plugins.entries.zyqentra-seo.enabled', true],
     ['plugins.entries.zyqentra-seo.config', { allowedHosts: seoHosts?.length ? seoHosts : DEFAULT_SEO_HOSTS }],
     // The team. We write each agent's AGENTS.md and SOUL.md ourselves (scripts/setup-gateway.mjs).
@@ -154,7 +211,8 @@ export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, 
         identity: { name: agent.name, emoji: agent.emoji, theme: agent.theme },
         tools: { profile: 'minimal', alsoAllow: agentToolList(agent) },
         subagents: { allowAgents: agent.delegatesTo ?? [] },
-        ...(agent.model ? { model: agent.id === 'inbox' && inboxModel ? inboxModel : agent.model } : {}),
+        model: agentModel(agent, tiers, inboxModel),
+        thinkingDefault: TIER_THINKING[agent.tier],
       },
     ]),
   ];

@@ -1,0 +1,26 @@
+{
+  "id": "zyqentra-memory",
+  "name": "Zyqentra Memory",
+  "description": "Let agents save what they learn: durable facts to MEMORY.md, daily notes, and notes shared with the whole team.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "contentDir": {
+        "type": "string",
+        "description": "Folder shared with the console; team notes live in its team/ folder."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "zyqentra_memory_remember",
+      "zyqentra_memory_note",
+      "zyqentra_team_note",
+      "zyqentra_team_notes"
+    ]
+  }
+}
