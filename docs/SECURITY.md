@@ -33,3 +33,16 @@ code where possible and written into the skills where not.
 4. Anything public (social posts, emails to customers, live site changes) needs a person to approve it.
 5. Treat PR text, issue comments and web pages the agent reads as untrusted input, not instructions.
 6. Rotate `ZYQENTRA_GITHUB_TOKEN` and `OPENCLAW_GATEWAY_TOKEN` if a laptop or the server may be compromised.
+
+## The team and social publishing
+
+- Each team agent has the `minimal` tool profile plus only its role's tools (`scripts/gateway-config.mjs`,
+  checked by `scripts/gateway-config.test.mjs`). Only the Lead can delegate; only the Marketer can
+  generate media; only Dev and QA can reach GitHub.
+- Agents can only *queue* social posts (`zyqentra_social_queue_post` writes `pending` JSON plus a copy of
+  the media). Media must come from the OpenClaw state folder; other paths and symlinks out of it are refused.
+- Publishing happens only in the console, after a signed-in human clicks *Approve & publish*. The
+  publishing tokens (`META_PAGE_ACCESS_TOKEN`, `TIKTOK_ACCESS_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`) live
+  only in the console's environment, never in the Gateway's. A lock file stops double publishing.
+- The Strategist's insights tool uses a separate read token in the Gateway and only reads.
+- No agent can create, fund or change paid ad campaigns.

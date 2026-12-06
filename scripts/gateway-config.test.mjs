@@ -4,7 +4,7 @@ import { DEFAULT_MODEL, gatewayConfigEntries } from './gateway-config.mjs';
 
 test('points the Gateway at the repo plugins and skills', () => {
   const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', erpCheckout: '/srv/zyora-erp' }));
-  assert.deepEqual(entries['plugins.load.paths'], ['/srv/zyqentra/plugins/github', '/srv/zyqentra/plugins/qa']);
+  assert.deepEqual(entries['plugins.load.paths'], ['/srv/zyqentra/plugins/github', '/srv/zyqentra/plugins/qa', '/srv/zyqentra/plugins/social']);
   assert.deepEqual(entries['skills.load.extraDirs'], ['/srv/zyqentra/skills']);
   assert.equal(entries['plugins.entries.workboard.enabled'], true);
   assert.equal(entries['plugins.entries.zyqentra-qa.config'].repoPath, '/srv/zyora-erp');
@@ -54,7 +54,57 @@ test('agents get a minimal tool profile with only Zyqentra, Workboard, skills an
   assert.equal(entries['tools.elevated.enabled'], false);
   assert.equal(entries['plugins.entries.browser.enabled'], false);
   assert.equal(entries['plugins.entries.cua-computer.enabled'], false);
-  for (const risky of ['exec', 'group:runtime', 'group:fs', 'write', 'plugins', 'gateway', 'group:automation', 'browser', 'computer', 'group:plugins']) {
+  for (const risky of RISKY_TOOLS) {
     assert.equal(AGENT_TOOL_ALLOWLIST.includes(risky), false, risky);
   }
+});
+
+const RISKY_TOOLS = ['exec', 'group:runtime', 'group:fs', 'write', 'edit', 'apply_patch', 'plugins', 'gateway', 'group:automation', 'cron', 'automations', 'browser', 'computer', 'group:plugins', 'group:openclaw', 'message', 'group:messaging', 'nodes', 'openclaw'];
+
+test('five team agents, each with the minimal profile and only its own tools', async () => {
+  const { TEAM, TEAM_IDS } = await import('./gateway-config.mjs');
+  const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', stateDir: '/var/oc', contentDir: '/data/content' }));
+  assert.deepEqual(TEAM_IDS, ['lead', 'strategist', 'marketer', 'dev', 'qa']);
+  assert.equal(entries['agents.ownership'], 'explicit');
+  assert.equal(entries['agents.defaults.systemAgent.agentId'], 'lead');
+  for (const agent of TEAM) {
+    const entry = entries[`agents.entries.${agent.id}`];
+    assert.equal(entry.workspace, `/var/oc/team/${agent.id}`);
+    assert.equal(entry.tools.profile, 'minimal');
+    for (const risky of RISKY_TOOLS) assert.equal(entry.tools.alsoAllow.includes(risky), false, `${agent.id}: ${risky}`);
+  }
+  const tools = (id) => entries[`agents.entries.${id}`].tools.alsoAllow;
+  // Only the marketer makes media; only the lead delegates; nobody but dev/qa touches GitHub.
+  assert.deepEqual(TEAM.filter((agent) => tools(agent.id).includes('video_generate')).map((agent) => agent.id), ['marketer']);
+  assert.deepEqual(TEAM.filter((agent) => tools(agent.id).includes('sessions_spawn')).map((agent) => agent.id), ['lead']);
+  assert.deepEqual(TEAM.filter((agent) => tools(agent.id).includes('zyqentra-github')).map((agent) => agent.id), ['dev', 'qa']);
+  assert.deepEqual(entries['agents.entries.lead'].subagents.allowAgents, ['strategist', 'marketer', 'dev', 'qa']);
+  assert.deepEqual(entries['agents.entries.marketer'].subagents.allowAgents, []);
+  assert.deepEqual(entries['plugins.entries.zyqentra-social.config'], { contentDir: '/data/content', mediaRoots: ['/var/oc'] });
+});
+
+test('each agent workspace gets its role, the team rules and the company profile', async () => {
+  const { agentInstructions } = await import('./setup-gateway.mjs');
+  const teamDir = new URL('../team/', import.meta.url).pathname;
+  const text = agentInstructions(teamDir, 'marketer');
+  assert.match(text, /Your role: Marketer/);
+  assert.match(text, /Nothing goes public without the human/);
+  assert.match(text, /Company profile: Zyqentra/);
+});
+
+test('team schedules target team agents with unique keys', async () => {
+  const { SCHEDULES } = await import('./team-schedules.mjs');
+  const { TEAM_IDS } = await import('./gateway-config.mjs');
+  assert.equal(new Set(SCHEDULES.map((job) => job.key)).size, SCHEDULES.length);
+  for (const job of SCHEDULES) {
+    assert.ok(TEAM_IDS.includes(job.agent), job.key);
+    assert.match(job.cron, /^[\d*,/-]+ [\d*,/-]+ [\d*,/-]+ [\d*,/-]+ [\d*,/-]+$/);
+  }
+});
+
+test('team schedules retry only while the Gateway is starting', async () => {
+  const { isStartupDelay } = await import('./team-schedules.mjs');
+  assert.equal(isStartupDelay('Agent lead has not completed startup inspection and preparation.'), true);
+  assert.equal(isStartupDelay('connect ECONNREFUSED 127.0.0.1:18789'), true);
+  assert.equal(isStartupDelay('invalid cron expression'), false);
 });

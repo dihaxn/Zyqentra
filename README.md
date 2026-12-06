@@ -1,19 +1,29 @@
 # Zyqentra
 
-Zyqentra brings a team and its AI agents onto one board: projects, testing, marketing pages and
-reports. It is built on [OpenClaw](https://github.com/openclaw/openclaw) (MIT, self-hosted AI agent
+Zyqentra brings a team and its AI agents onto one board: a five-agent AI team (Lead/PM, marketing
+Strategist, Marketer, Dev, QA) you chat with, a shared board, and a content queue that turns their
+images and videos into Facebook, Instagram and TikTok posts once you approve them. It is built on [OpenClaw](https://github.com/openclaw/openclaw) (MIT, self-hosted AI agent
 gateway) and set up first for the ZyoraERP project. OpenClaw is **not forked**: this repo runs the official
 release at a pinned version and adds our own plugins, skills and UI on top.
 
 | Part | Path | What it is |
 | --- | --- | --- |
-| Console | `apps/console` | Next.js board for the team: cards by stage, linked GitHub issues/PRs, test proof, start agents |
+| Console | `apps/console` | Next.js dashboard: Board (cards by stage, assignees), Team (each agent's status and cost), Chat (talk to any agent), Content (approve and publish posts) |
+| Team | `team/` | The five agents' roles, team rules and company profile; see [docs/TEAM.md](docs/TEAM.md) |
+| `zyqentra-social` plugin | `plugins/social` | Agent tools: queue posts for approval, list the queue, read insights. Cannot publish |
 | `zyqentra-github` plugin | `plugins/github` | Agent tools: issues, PR status (checks + Vercel previews), comments. No merge or push |
 | `zyqentra-qa` plugin | `plugins/qa` | Agent tools: run `npm run verify` on a branch, browser smoke tests, marketing page audits |
 | Skills | `skills/` | Playbooks for the ZyoraERP project: `zyora-pr-check`, `zyora-new-work`, `zyora-marketing-page`, `zyora-daily-report` |
 | Deploy | `deploy/` | Docker Compose: Gateway (pinned OpenClaw image + our plugins) and console, loopback-only |
 
 OpenClaw's bundled **Workboard** plugin stores the cards; the console and the agents both work on it.
+
+## Quick start on Windows
+
+- **Docker** (recommended): install Docker Desktop, copy `.env.example` to `deploy\.env` and fill it in
+  (and optionally `deploy\publishing.env.example` to `deploy\publishing.env`), then double-click
+  `zyqentra-docker.cmd`. The console opens at http://localhost:3200.
+- **Without Docker**: Node 24.22+, fill in `.env` and `apps\console\.env.local`, double-click `zyqentra-local.cmd`.
 
 ## Quick start (local)
 
@@ -44,5 +54,6 @@ npm run verify   # typecheck + lint, unit and integration tests (real git, real 
 - [Architecture](docs/ARCHITECTURE.md): how the pieces fit, what talks to what
 - [Deployment](docs/DEPLOYMENT.md): server, Tailscale, tokens, upgrades, backups
 - [Security](docs/SECURITY.md): the rules agents work under
+- [Team](docs/TEAM.md): the agents, their routines, the content approval flow, publishing setup
 - Upgrading OpenClaw: bump `openclaw` in `package.json`, `@openclaw/*` in `apps/console/package.json`
   and `OPENCLAW_VERSION` in `deploy/gateway.Dockerfile` together, read the changelog, run `npm run verify`.

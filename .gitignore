@@ -13,3 +13,13 @@ artifacts/
 test-results/
 playwright-report/
 .DS_Store
+
+# Zyqentra local data (social content queue) and publishing secrets
+.zyqentra-data/
+deploy/publishing.env
+zyqentra-setup.log
+
+# Local logs, archives and scratch
+*.log
+*.tgz
+_to_delete/

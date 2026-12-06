@@ -8,14 +8,16 @@ import { fileURLToPath } from 'node:url';
 import { PLUGIN_DIRS } from './gateway-config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const bin = process.env.OPENCLAW_BIN ?? path.join(root, 'node_modules', '.bin', 'openclaw');
+// Run the CLI through node so it also works on Windows (node_modules/.bin/openclaw is a shell shim there).
+const bin = process.env.OPENCLAW_BIN ?? path.join(root, 'node_modules', 'openclaw', 'openclaw.mjs');
 // A throwaway state dir, so validation never touches a real Gateway's state.
 const state = mkdtempSync(path.join(os.tmpdir(), 'zyqentra-validate-'));
 let failed = false;
 try {
   for (const dir of PLUGIN_DIRS) {
     try {
-      execFileSync(bin, ['plugins', 'validate', '--entry', './dist/index.js'], {
+      const args = ['plugins', 'validate', '--entry', './dist/index.js'];
+      execFileSync(bin.endsWith('.mjs') ? process.execPath : bin, bin.endsWith('.mjs') ? [bin, ...args] : args, {
         cwd: path.join(root, dir),
         env: { ...process.env, OPENCLAW_HOME: state, OPENCLAW_STATE_DIR: path.join(state, '.openclaw') },
         stdio: 'inherit',

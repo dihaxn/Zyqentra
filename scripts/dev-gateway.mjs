@@ -34,12 +34,17 @@ function main() {
     console.error('Set OPENCLAW_GATEWAY_TOKEN in .env (openssl rand -hex 32).');
     process.exit(1);
   }
-  const bin = path.join(root, 'node_modules', '.bin', 'openclaw');
+  const bin = path.join(root, 'node_modules', 'openclaw', 'openclaw.mjs');
   execFileSync(process.execPath, [path.join(root, 'scripts', 'setup-gateway.mjs')], { env, stdio: 'inherit' });
-  const gateway = spawn(bin, ['gateway', '--bind', 'loopback', '--port', env.OPENCLAW_GATEWAY_PORT ?? '18789'], {
+  const gateway = spawn(process.execPath, [bin, 'gateway', '--bind', 'loopback', '--port', env.OPENCLAW_GATEWAY_PORT ?? '18789'], {
     env,
     stdio: 'inherit',
   });
+  // Register the team's routines once the Gateway answers (idempotent, runs in the background).
+  if (env.ZYQENTRA_SCHEDULES !== 'off') {
+    const schedules = spawn(process.execPath, [path.join(root, 'scripts', 'team-schedules.mjs')], { env, stdio: 'inherit' });
+    schedules.on('error', () => undefined);
+  }
   const stop = () => gateway.kill('SIGTERM');
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

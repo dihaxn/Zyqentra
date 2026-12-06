@@ -16,6 +16,7 @@
     "verify": "npm run lint && npm run test && npm run build && npm run plugins:validate",
     "gateway:setup": "node scripts/setup-gateway.mjs",
     "gateway:dev": "node scripts/dev-gateway.mjs",
+    "team:schedules": "node scripts/team-schedules.mjs",
     "dev:console": "npm run dev -w @zyqentra/console"
   },
   "devDependencies": {
