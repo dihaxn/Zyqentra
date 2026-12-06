@@ -18,8 +18,10 @@ export const SCHEDULES = [
     name: 'Daily team report',
     cron: '47 17 * * *',
     message:
-      'Daily report. Check the Workboard and the social queue (zyqentra_social_list_posts). Reply with short bullets: ' +
-      'done today, in progress, blocked (and what unblocks it), posts waiting for my approval, decisions I need to make. ' +
+      'Daily report. Check the Workboard, the social queue (zyqentra_social_list_posts), ad proposals (zyqentra_ads_list), ' +
+      'customer conversations (zyqentra_inbox_list) and new leads (zyqentra_inbox_leads). Make a card for each new lead that has none. ' +
+      'Reply with short bullets: done today, in progress, blocked (and what unblocks it), posts waiting for my approval, ' +
+      'ad proposals waiting and ad spend committed this month, customers waiting for a reply, new leads, decisions I need to make. ' +
       'Chase any card that has not moved in 2 days with its owner.',
   },
   {
@@ -41,6 +43,27 @@ export const SCHEDULES = [
       'Content run. Take the Workboard cards assigned to you in todo or ready (highest priority first, at most 3). For each: ' +
       'make the visual or video, write the captions, queue it with zyqentra_social_queue_post, move the card to review and ' +
       'comment the post id. Also fix and re-queue any post I rejected. If there is nothing assigned, reply in one line.',
+  },
+  {
+    key: 'zyqentra-ads-review',
+    agent: 'ads',
+    name: 'Ad results and proposals',
+    cron: '23 9 * * 2,5',
+    message:
+      'Ads review. Read zyqentra_ads_list (caps, what is running, what I rejected and why) and zyqentra_ads_insights for the last 7 days. ' +
+      'For a running campaign that performs badly after 2 full days, propose a pause with the numbers. Then look at published posts ' +
+      '(zyqentra_social_list_posts, zyqentra_social_insights) and Workboard cards assigned to you: if one clear opportunity fits the ' +
+      'remaining budget, propose it (at most 2 new proposals per run). Reply with 3 lines: running, proposed, spend against the cap.',
+  },
+  {
+    key: 'zyqentra-seo-weekly',
+    agent: 'seo',
+    name: 'Weekly search check',
+    cron: '17 8 * * 4',
+    message:
+      'Weekly search check. Run zyqentra_seo_site_audit on each company site and zyqentra_seo_search_performance for the last 28 days ' +
+      '(skip it with one line if Search Console is not connected). Compare with what you saved in memory last week. Create at most 3 ' +
+      'Workboard cards for the most valuable fixes or new pages, each with the exact text to use. Reply with: score, what changed, the cards.',
   },
   {
     key: 'zyqentra-dev-triage',

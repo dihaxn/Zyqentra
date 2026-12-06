@@ -1,0 +1,27 @@
+{
+  "id": "zyqentra-inbox",
+  "name": "Zyqentra Inbox",
+  "description": "Read customer conversations from Messenger, Instagram and WhatsApp, draft replies for human approval and record order details. Cannot send messages.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "contentDir": {
+        "type": "string",
+        "description": "Folder shared with the console that holds the conversations."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "zyqentra_inbox_list",
+      "zyqentra_inbox_read",
+      "zyqentra_inbox_draft_reply",
+      "zyqentra_inbox_save_lead",
+      "zyqentra_inbox_leads"
+    ]
+  }
+}

@@ -4,7 +4,10 @@ import { DEFAULT_MODEL, gatewayConfigEntries } from './gateway-config.mjs';
 
 test('points the Gateway at the repo plugins and skills', () => {
   const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', erpCheckout: '/srv/zyora-erp' }));
-  assert.deepEqual(entries['plugins.load.paths'], ['/srv/zyqentra/plugins/github', '/srv/zyqentra/plugins/qa', '/srv/zyqentra/plugins/social']);
+  assert.deepEqual(
+    entries['plugins.load.paths'],
+    ['github', 'qa', 'social', 'seo', 'ads', 'inbox'].map((name) => `/srv/zyqentra/plugins/${name}`),
+  );
   assert.deepEqual(entries['skills.load.extraDirs'], ['/srv/zyqentra/skills']);
   assert.equal(entries['plugins.entries.workboard.enabled'], true);
   assert.equal(entries['plugins.entries.zyqentra-qa.config'].repoPath, '/srv/zyora-erp');
@@ -61,10 +64,10 @@ test('agents get a minimal tool profile with only Zyqentra, Workboard, skills an
 
 const RISKY_TOOLS = ['exec', 'group:runtime', 'group:fs', 'write', 'edit', 'apply_patch', 'plugins', 'gateway', 'group:automation', 'cron', 'automations', 'browser', 'computer', 'group:plugins', 'group:openclaw', 'message', 'group:messaging', 'nodes', 'openclaw'];
 
-test('five team agents, each with the minimal profile and only its own tools', async () => {
+test('eight team agents, each with the minimal profile and only its own tools', async () => {
   const { TEAM, TEAM_IDS } = await import('./gateway-config.mjs');
   const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', stateDir: '/var/oc', contentDir: '/data/content' }));
-  assert.deepEqual(TEAM_IDS, ['lead', 'strategist', 'marketer', 'dev', 'qa']);
+  assert.deepEqual(TEAM_IDS, ['lead', 'strategist', 'marketer', 'seo', 'ads', 'inbox', 'dev', 'qa']);
   assert.equal(entries['agents.ownership'], 'explicit');
   assert.equal(entries['agents.defaults.systemAgent.agentId'], 'lead');
   for (const agent of TEAM) {
@@ -74,18 +77,43 @@ test('five team agents, each with the minimal profile and only its own tools', a
     for (const risky of RISKY_TOOLS) assert.equal(entry.tools.alsoAllow.includes(risky), false, `${agent.id}: ${risky}`);
   }
   const tools = (id) => entries[`agents.entries.${id}`].tools.alsoAllow;
+  const having = (tool) => TEAM.filter((agent) => tools(agent.id).includes(tool)).map((agent) => agent.id);
   // Only the marketer makes media; only the lead delegates; nobody but dev/qa touches GitHub.
-  assert.deepEqual(TEAM.filter((agent) => tools(agent.id).includes('video_generate')).map((agent) => agent.id), ['marketer']);
-  assert.deepEqual(TEAM.filter((agent) => tools(agent.id).includes('sessions_spawn')).map((agent) => agent.id), ['lead']);
-  assert.deepEqual(TEAM.filter((agent) => tools(agent.id).includes('zyqentra-github')).map((agent) => agent.id), ['dev', 'qa']);
-  assert.deepEqual(entries['agents.entries.lead'].subagents.allowAgents, ['strategist', 'marketer', 'dev', 'qa']);
+  assert.deepEqual(having('video_generate'), ['marketer']);
+  assert.deepEqual(having('sessions_spawn'), ['lead']);
+  assert.deepEqual(having('zyqentra-github'), ['dev', 'qa']);
+  assert.deepEqual(entries['agents.entries.lead'].subagents.allowAgents, ['strategist', 'marketer', 'seo', 'ads', 'dev', 'qa']);
   assert.deepEqual(entries['agents.entries.marketer'].subagents.allowAgents, []);
   assert.deepEqual(entries['plugins.entries.zyqentra-social.config'], { contentDir: '/data/content', mediaRoots: ['/var/oc'] });
+  // Only the ads agent can propose spend; only the inbox agent can draft customer replies.
+  assert.deepEqual(having('zyqentra-ads'), ['ads']);
+  assert.deepEqual(having('zyqentra_ads_propose'), []);
+  assert.deepEqual(having('zyqentra-inbox'), ['inbox']);
+  assert.deepEqual(having('zyqentra_inbox_draft_reply'), []);
+  assert.deepEqual(having('zyqentra-seo'), ['seo']);
+  assert.deepEqual(entries['plugins.entries.zyqentra-ads.config'], { contentDir: '/data/content' });
+  assert.deepEqual(entries['plugins.entries.zyqentra-inbox.config'], { contentDir: '/data/content' });
+});
+
+test('the inbox agent reads untrusted customer text, so it gets its own tools and nothing else', async () => {
+  const { INBOX_MODEL } = await import('./gateway-config.mjs');
+  const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra' }));
+  const inbox = entries['agents.entries.inbox'];
+  assert.deepEqual(inbox.tools.alsoAllow, ['zyqentra-inbox']);
+  assert.deepEqual(inbox.subagents.allowAgents, []);
+  assert.equal(inbox.model, INBOX_MODEL);
+  assert.equal(entries['agents.entries.lead'].subagents.allowAgents.includes('inbox'), false);
+  const custom = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', inboxModel: 'anthropic/claude-sonnet-5-5', seoHosts: ['zyqentra.com'] }));
+  assert.equal(custom['agents.entries.inbox'].model, 'anthropic/claude-sonnet-5-5');
+  assert.deepEqual(custom['plugins.entries.zyqentra-seo.config'], { allowedHosts: ['zyqentra.com'] });
+  assert.equal('model' in entries['agents.entries.lead'], false);
 });
 
 test('each agent workspace gets its role, the team rules and the company profile', async () => {
   const { agentInstructions } = await import('./setup-gateway.mjs');
   const teamDir = new URL('../team/', import.meta.url).pathname;
+  const { TEAM_IDS } = await import('./gateway-config.mjs');
+  for (const id of TEAM_IDS) assert.match(agentInstructions(teamDir, id), /# Your role: /, id);
   const text = agentInstructions(teamDir, 'marketer');
   assert.match(text, /Your role: Marketer/);
   assert.match(text, /Nothing goes public without the human/);
