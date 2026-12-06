@@ -1,7 +1,11 @@
 import path from 'node:path';
 
-export const PLUGIN_DIRS = ['plugins/github', 'plugins/qa', 'plugins/social'];
+export const PLUGIN_DIRS = ['plugins/github', 'plugins/qa', 'plugins/social', 'plugins/seo', 'plugins/ads', 'plugins/inbox'];
 export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5-5';
+// The inbox agent answers customers: a smaller, faster model keeps replies quick and cheap.
+export const INBOX_MODEL = 'anthropic/claude-haiku-5-5';
+// Sites the SEO agent may crawl and measure. Override with ZYQENTRA_SEO_HOSTS (comma separated).
+export const DEFAULT_SEO_HOSTS = ['zyoraerp.com', '*.zyoraerp.com'];
 export const MANAGED_REPOSITORIES = ['dihaxn/Zyora-erp', 'dihaxn/Zyqentra'];
 // Shared by every agent on top of the minimal profile.
 const BASE_TOOLS = ['workboard', 'skills_read', 'skills_search', 'group:memory', 'ask_user'];
@@ -9,7 +13,8 @@ const BASE_TOOLS = ['workboard', 'skills_read', 'skills_search', 'group:memory',
 /**
  * The team. Each agent gets the minimal profile plus only the tools its role needs.
  * Nobody gets a shell, file writes, plugin installs, gateway config, browser or desktop
- * control, and no tool can publish, spend money, merge or push.
+ * control, and no tool can publish, spend money, message a customer, merge or push:
+ * agents only queue proposals and drafts, and a signed-in human acts on them in the console.
  */
 export const TEAM = [
   {
@@ -17,22 +22,50 @@ export const TEAM = [
     name: 'Lead',
     emoji: '🧭',
     theme: 'project manager who runs the team',
-    tools: ['agents_list', 'sessions_spawn', 'sessions_send', 'sessions_list', 'sessions_history', 'subagents', 'zyqentra-social'],
-    delegatesTo: ['strategist', 'marketer', 'dev', 'qa'],
+    tools: [
+      'agents_list', 'sessions_spawn', 'sessions_send', 'sessions_list', 'sessions_history', 'subagents', 'zyqentra-social',
+      // Read-only views for the daily report: ad proposals, open conversations and new leads.
+      'zyqentra_ads_list', 'zyqentra_inbox_list', 'zyqentra_inbox_leads',
+    ],
+    delegatesTo: ['strategist', 'marketer', 'seo', 'ads', 'dev', 'qa'],
   },
   {
     id: 'strategist',
     name: 'Strategist',
     emoji: '📈',
     theme: 'marketing decision maker',
-    tools: ['group:web', 'zyqentra-social'],
+    tools: ['group:web', 'zyqentra-social', 'zyqentra_ads_list', 'zyqentra_ads_insights', 'zyqentra_seo_search_performance'],
   },
   {
     id: 'marketer',
     name: 'Marketer',
     emoji: '🎬',
-    theme: 'content and ad creative maker',
+    theme: 'content maker: posts, reels, stories and ad creatives',
     tools: ['image_generate', 'video_generate', 'view_image', 'web_fetch', 'zyqentra-social'],
+  },
+  {
+    id: 'seo',
+    name: 'SEO',
+    emoji: '🔎',
+    theme: 'search visibility specialist',
+    tools: ['group:web', 'zyqentra-seo'],
+  },
+  {
+    id: 'ads',
+    name: 'Ads',
+    emoji: '🎯',
+    theme: 'paid campaign manager who proposes and never spends',
+    tools: ['zyqentra-ads', 'zyqentra_social_list_posts', 'zyqentra_social_insights'],
+  },
+  {
+    id: 'inbox',
+    name: 'Inbox',
+    emoji: '💬',
+    theme: 'customer messages and order intake',
+    // Reads untrusted customer text, so it gets nothing else: no Workboard, memory, web or delegation.
+    tools: ['zyqentra-inbox'],
+    baseTools: false,
+    model: INBOX_MODEL,
   },
   {
     id: 'dev',
@@ -56,7 +89,7 @@ export const TEAM_IDS = TEAM.map((agent) => agent.id);
 export const AGENT_TOOL_ALLOWLIST = [...new Set([...BASE_TOOLS, ...TEAM.flatMap((agent) => agent.tools)])];
 
 export function agentToolList(agent) {
-  return [...new Set([...BASE_TOOLS, ...agent.tools])];
+  return [...new Set([...(agent.baseTools === false ? [] : BASE_TOOLS), ...agent.tools])];
 }
 
 export function teamWorkspace(stateDir, id) {
@@ -68,7 +101,7 @@ export function teamWorkspace(stateDir, id) {
  * Kept declarative so the same list configures a laptop, the server and the tests.
  * Secrets are never part of it: they come from the Gateway's environment.
  */
-export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, model = DEFAULT_MODEL }) {
+export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, model = DEFAULT_MODEL, inboxModel, seoHosts }) {
   if (!path.isAbsolute(root)) throw new Error('root must be an absolute path');
   const state = stateDir ?? path.join(root, '.openclaw-dev', '.openclaw');
   const content = contentDir ?? path.join(root, '.zyqentra-data', 'content');
@@ -101,6 +134,14 @@ export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, 
     // Social posts are only queued here; the console publishes them after a human approves.
     ['plugins.entries.zyqentra-social.enabled', true],
     ['plugins.entries.zyqentra-social.config', { contentDir: content, mediaRoots: [state] }],
+    // Same pattern for ads and customer messages: agents write proposals and drafts into the
+    // shared folder; the console, which holds the ads and messaging credentials, acts on them.
+    ['plugins.entries.zyqentra-ads.enabled', true],
+    ['plugins.entries.zyqentra-ads.config', { contentDir: content }],
+    ['plugins.entries.zyqentra-inbox.enabled', true],
+    ['plugins.entries.zyqentra-inbox.config', { contentDir: content }],
+    ['plugins.entries.zyqentra-seo.enabled', true],
+    ['plugins.entries.zyqentra-seo.config', { allowedHosts: seoHosts?.length ? seoHosts : DEFAULT_SEO_HOSTS }],
     // The team. We write each agent's AGENTS.md and SOUL.md ourselves (scripts/setup-gateway.mjs).
     ['agents.ownership', 'explicit'],
     ['agents.defaults.skipBootstrap', true],
@@ -113,6 +154,7 @@ export function gatewayConfigEntries({ root, erpCheckout, stateDir, contentDir, 
         identity: { name: agent.name, emoji: agent.emoji, theme: agent.theme },
         tools: { profile: 'minimal', alsoAllow: agentToolList(agent) },
         subagents: { allowAgents: agent.delegatesTo ?? [] },
+        ...(agent.model ? { model: agent.id === 'inbox' && inboxModel ? inboxModel : agent.model } : {}),
       },
     ]),
   ];

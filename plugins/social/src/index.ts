@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { defineToolPlugin } from "openclaw/plugin-sdk/tool-plugin";
 import { createInsights } from "./insights.js";
-import { createStore, PLATFORMS, STATUSES } from "./store.js";
+import { createStore, FORMATS, MAX_CAROUSEL, PLATFORMS, STATUSES } from "./store.js";
 
 type PluginConfig = { contentDir?: string; mediaRoots?: string[] };
 
@@ -42,7 +42,8 @@ export default defineToolPlugin({
       label: "Queue social post",
       description:
         "Put a finished post (caption + generated image or video) in the approval queue. The owner reviews it in the console; " +
-        "nothing is published until they approve. TikTok needs a video; Instagram needs an image or video.",
+        "nothing is published until they approve. TikTok needs a video; Instagram needs an image or video. " +
+        "format: post (feed), reel (vertical video) or story (24 hours, Facebook and Instagram). For a carousel give 2-10 images in mediaPaths.",
       workspaceAccess: false,
       parameters: Type.Object({
         platforms: Type.Array(platform, { minItems: 1, maxItems: 3, description: "Where to post." }),
@@ -60,8 +61,12 @@ export default defineToolPlugin({
         mediaPath: Type.Optional(
           Type.String({ description: "Absolute path of the image/video that image_generate or video_generate produced." }),
         ),
+        mediaPaths: Type.Optional(
+          Type.Array(Type.String(), { minItems: 2, maxItems: MAX_CAROUSEL, description: "Carousel: absolute paths of 2-10 generated images, in order. Use instead of mediaPath." }),
+        ),
+        format: Type.Optional(Type.Union(FORMATS.map((name) => Type.Literal(name)), { description: "post (default), reel or story." })),
         title: Type.Optional(Type.String({ description: "Short internal title for the queue, e.g. 'ZyoraERP billing reel #2'." })),
-        suggestedAt: Type.Optional(Type.String({ description: "Suggested publish time, ISO 8601 with offset (Asia/Colombo is +05:30)." })),
+        suggestedAt: Type.Optional(Type.String({ description: "Suggested publish time, ISO 8601 with offset (Asia/Colombo is +05:30). The owner can approve now and have it published at this time." })),
         cardId: Type.Optional(Type.String({ description: "Workboard card id this post belongs to." })),
         campaign: Type.Optional(Type.String({ description: "Campaign name from the strategist's plan." })),
         rationale: Type.Optional(Type.String({ description: "One line: why this post, for this audience, now." })),

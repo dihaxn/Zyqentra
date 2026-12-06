@@ -1,0 +1,28 @@
+{
+  "id": "zyqentra-seo",
+  "name": "Zyqentra SEO",
+  "description": "Search visibility for the company's own sites: crawl and audit a site, read Google Search Console and PageSpeed. Read-only.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "allowedHosts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Sites the tools may crawl and measure; \"*.example.com\" matches subdomains. Default zyoraerp.com, *.zyoraerp.com."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "zyqentra_seo_site_audit",
+      "zyqentra_seo_search_performance",
+      "zyqentra_seo_page_speed"
+    ]
+  }
+}

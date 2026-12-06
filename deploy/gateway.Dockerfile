@@ -9,8 +9,8 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/console/package.json ./apps/console/package.json
 COPY plugins ./plugins
 COPY scripts/gateway-config.mjs scripts/pack-plugins.mjs ./scripts/
-RUN npm ci --no-audit --no-fund --include-workspace-root -w plugins/github -w plugins/qa -w plugins/social \
- && npm run build -w plugins/github -w plugins/qa -w plugins/social \
+RUN npm ci --no-audit --no-fund --include-workspace-root -w plugins/github -w plugins/qa -w plugins/social -w plugins/seo -w plugins/ads -w plugins/inbox \
+ && npm run build -w plugins/github -w plugins/qa -w plugins/social -w plugins/seo -w plugins/ads -w plugins/inbox \
  && node scripts/pack-plugins.mjs /opt/zyqentra \
  && cd /opt/zyqentra && npm install --omit=dev --omit=peer --no-audit --no-fund
 

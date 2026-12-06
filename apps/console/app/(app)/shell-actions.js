@@ -1,23 +1,32 @@
 'use server';
 
 import { isSignedIn } from '../../lib/auth.mjs';
+import { listProposals } from '../../lib/ads.mjs';
 import { contentDir, listPosts } from '../../lib/content.mjs';
+import { waitingCount } from '../../lib/inbox.mjs';
 import { callGateway } from '../../lib/gateway.mjs';
 import { TEAM, mainSessionKey } from '../../lib/team.mjs';
 
-/** What the sidebar shows: gateway health, who is working, posts waiting for approval. */
+function count(read) {
+  try {
+    return read();
+  } catch {
+    return 0;
+  }
+}
+
+/** What the sidebar shows: gateway health, who is working, and what is waiting for the owner. */
 export async function shellStatus() {
   if (!(await isSignedIn())) return null;
-  let pending = 0;
-  try {
-    pending = listPosts(contentDir()).filter((post) => post.status === 'pending' || post.status === 'approved').length;
-  } catch {
-    pending = 0;
-  }
+  const dir = contentDir();
+  // Scheduled posts are already approved; only undecided ones count.
+  const pending = count(() => listPosts(dir).filter((post) => post.status === 'pending' || (post.status === 'approved' && !Number.isFinite(post.publishAt))).length);
+  const ads = count(() => listProposals(dir).filter((proposal) => proposal.status === 'pending').length);
+  const inbox = count(() => waitingCount(dir));
   try {
     await callGateway('health', {});
   } catch {
-    return { gatewayOk: false, busy: {}, pending };
+    return { gatewayOk: false, busy: {}, pending, ads, inbox };
   }
   const busy = {};
   await Promise.all(
@@ -30,5 +39,5 @@ export async function shellStatus() {
       }
     }),
   );
-  return { gatewayOk: true, busy, pending };
+  return { gatewayOk: true, busy, pending, ads, inbox };
 }

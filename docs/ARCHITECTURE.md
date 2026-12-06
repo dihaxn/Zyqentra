@@ -39,6 +39,31 @@ then audits the preview (`zyqentra_page_audit`, `zyqentra_smoke_test`).
 **Reports.** `zyora-daily-report` summarises merged PRs, failing checks, blocked cards and new bugs.
 Schedule it with OpenClaw's cron (`openclaw cron add`) to post to the team chat each morning.
 
+**Marketing.** Agents write `pending` records into the shared content folder (posts, ad
+proposals, draft replies, leads); the console, which alone holds the publishing, ads and messaging
+tokens, acts after a signed-in person approves. One writer per file, atomic writes, lock files.
+
+```
+ Customer ─▶ Messenger / Instagram / WhatsApp ─▶ Meta webhook
+                                                     │ signed
+                                                     ▼
+                               Supabase Edge Function (deploy/supabase) ─▶ events table
+                                                                              │ fetched every 30 s
+ content folder                                                               ▼
+   posts/  media/        ◀── Marketer queues ──┐              ┌──────────────────────────┐
+   ads/                  ◀── Ads proposes ─────┤   Gateway    │ Console background pass   │
+   inbox/threads/        ◀──────────────────────────────────── │  saves messages, wakes   │
+   inbox/drafts/ leads/  ◀── Inbox drafts ─────┘   (agents)   │  the Inbox agent,        │
+                                                              │  publishes due posts,    │
+   Content / Ads / Inbox pages: a person approves ──────────▶ │  refreshes ad results    │
+                                                              └───────────┬──────────────┘
+                                                                          ▼
+                                                 Meta Graph, Marketing and messaging APIs, TikTok
+```
+
+The background pass starts with the console (`apps/console/instrumentation.js`,
+`lib/worker.mjs`). Set `ZYQENTRA_WORKER=off` to stop it.
+
 ## Why not fork OpenClaw
 
 OpenClaw ships several releases a week and is a large monorepo (native apps, Rust crates, ~200 extensions).

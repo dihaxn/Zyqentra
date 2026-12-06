@@ -29,6 +29,27 @@ copies it into every agent's workspace.
   no made-up customer quotes or numbers.
 
 ## Channels
-- Facebook Page, Instagram, TikTok (organic posts, published only after human approval).
-- Paid ads: the team plans them and makes the creatives; a human launches them in
-  Meta Ads Manager / TikTok Ads Manager.
+- Facebook Page (facebook.com/zyqentralabs), Instagram, TikTok (organic posts, published only
+  after human approval).
+- Paid ads: the Ads agent proposes Meta campaigns and boosts; the owner approves each one in
+  the console. TikTok ads are launched by a human in TikTok Ads Manager.
+- Customer messages: Messenger, Instagram DMs and WhatsApp, answered through the Inbox.
+
+## For customer replies (the Inbox agent answers only from this section and the ones above)
+- Working hours: <fill in, e.g. Monday to Saturday, 9 am to 6 pm Sri Lanka time>
+- Reply promise: <fill in, e.g. a team member confirms quotes within one working day>
+- Location: <fill in: city, or "we work online across Sri Lanka">
+- How an order works: <fill in the steps, e.g. tell us what you need → we send a quote →
+  advance payment → we build → you review → delivery. Until this is filled in, the Inbox agent
+  only says "tell us what you need and the team will send a quote">
+- Price list (leave "contact us" until real numbers are here; the Inbox agent may quote only
+  what is written):
+  - Business website: <fill in, e.g. from LKR ...>
+  - Online store: <fill in>
+  - ZyoraERP: free trial at https://zyoraerp.com, plans <fill in>
+  - Custom software, AI integration: quoted per project
+- Payment methods: <fill in>
+- Common questions:
+  - How long does a website take? <fill in>
+  - Do you offer support after delivery? <fill in>
+  - Can you work with my existing site or domain? <fill in>
