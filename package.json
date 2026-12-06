@@ -17,6 +17,8 @@
     "gateway:setup": "node scripts/setup-gateway.mjs",
     "gateway:dev": "node scripts/dev-gateway.mjs",
     "social:check": "node scripts/social-check.mjs",
+    "tiktok:connect": "node scripts/tiktok-auth.mjs connect",
+    "tiktok:refresh": "node scripts/tiktok-auth.mjs refresh",
     "team:schedules": "node scripts/team-schedules.mjs",
     "dev:console": "npm run dev -w @zyqentra/console"
   },

@@ -108,10 +108,13 @@ See `deploy/publishing.env.example` for every variable.
 - **Public media hosting** (needed by Instagram): in your Supabase project create a **public**
   Storage bucket `zyqentra-media`; set `SUPABASE_URL` and the `service_role` key.
 - **TikTok**: create an app at developers.tiktok.com with the Content Posting API (Direct Post) and
-  the `video.publish` scope, authorize your account, set `TIKTOK_ACCESS_TOKEN`. Until TikTok audits
+  the `video.publish` and `video.list` scopes. Add the Login Kit product for Desktop with the redirect
+  `http://localhost:3455/callback/`, put the app's `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET` in
+  `deploy/publishing.env`, then double-click `tiktok-connect.cmd` and click Allow once. It saves the tokens
+  (never printed) and restarts the stack. Tokens last about a day: run `tiktok-refresh.cmd` daily, for
+  example from a Windows scheduled task. Until TikTok audits
   the app, posts are private (`SELF_ONLY`) and the account must be private; after the audit set
-  `TIKTOK_PRIVACY_LEVEL=PUBLIC_TO_EVERYONE`. User tokens expire (about a day); refresh them before
-  publishing.
+  `TIKTOK_PRIVACY_LEVEL=PUBLIC_TO_EVERYONE`.
 - **Images and videos**: the marketer needs at least one media provider key in the Gateway's env,
   for example `GEMINI_API_KEY` (Veo video + Imagen), `FAL_KEY`, `OPENAI_API_KEY` or
   `RUNWAYML_API_SECRET`.
