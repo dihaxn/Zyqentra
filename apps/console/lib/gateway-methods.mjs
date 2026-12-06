@@ -9,6 +9,10 @@ export const ALLOWED_METHODS = new Set([
   'workboard.cards.create',
   'workboard.cards.move',
   'workboard.cards.dispatch',
+  // Team page and chat with the team's agents.
+  'agents.list',
+  'chat.history',
+  'chat.send',
 ]);
 
 export function assertAllowedMethod(method) {

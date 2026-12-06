@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireSession } from '../lib/auth.mjs';
-import { STATUSES, parseNewCard } from '../lib/board.mjs';
-import { callGateway } from '../lib/gateway.mjs';
+import { requireSession } from '../../lib/auth.mjs';
+import { STATUSES, parseNewCard } from '../../lib/board.mjs';
+import { callGateway } from '../../lib/gateway.mjs';
 
 function failure(error) {
   return { ok: false, message: error instanceof Error ? error.message : 'Something went wrong.' };

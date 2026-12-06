@@ -1,4 +1,5 @@
 // Pure board logic shared by the pages, the server actions and the tests.
+import { TEAM_IDS } from './team.mjs';
 
 export const COLUMNS = [
   { status: 'triage', label: 'Inbox' },
@@ -78,9 +79,12 @@ export function parseNewCard(form) {
   const sourceUrl = String(form.get('sourceUrl') ?? '').trim();
   if (sourceUrl !== '' && !/^https:\/\//.test(sourceUrl)) return { error: 'The link must start with https://.' };
   const notes = String(form.get('notes') ?? '').trim().slice(0, 10_000);
+  const agentId = String(form.get('agentId') ?? '');
+  if (agentId !== '' && !TEAM_IDS.includes(agentId)) return { error: 'Unknown assignee.' };
   return {
     params: {
       title,
+      ...(agentId ? { agentId } : {}),
       status,
       priority,
       labels,

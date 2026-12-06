@@ -20,7 +20,7 @@ const nextConfig = {
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
   // The gateway client opens a WebSocket with `ws`; keep it out of the server bundle.
-  serverExternalPackages: ['@openclaw/gateway-client', '@openclaw/gateway-protocol', 'ws'],
+  serverExternalPackages: ['@openclaw/gateway-client', '@openclaw/gateway-protocol', 'ws', 'sharp'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
