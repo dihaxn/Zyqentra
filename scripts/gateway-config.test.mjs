@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_MODEL, gatewayConfigEntries } from './gateway-config.mjs';
 
 test('points the Gateway at the repo plugins and skills', () => {
   const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', erpCheckout: '/srv/zyora-erp' }));
   assert.deepEqual(
     entries['plugins.load.paths'],
-    ['github', 'qa', 'social', 'seo', 'ads', 'inbox'].map((name) => `/srv/zyqentra/plugins/${name}`),
+    // path.join, so the expectation also holds on Windows, where separators are backslashes.
+    ['github', 'qa', 'social', 'seo', 'ads', 'inbox'].map((name) => path.join('/srv/zyqentra', 'plugins', name)),
   );
-  assert.deepEqual(entries['skills.load.extraDirs'], ['/srv/zyqentra/skills']);
+  assert.deepEqual(entries['skills.load.extraDirs'], [path.join('/srv/zyqentra', 'skills')]);
   assert.equal(entries['plugins.entries.workboard.enabled'], true);
   assert.equal(entries['plugins.entries.zyqentra-qa.config'].repoPath, '/srv/zyora-erp');
   assert.equal(entries['agents.defaults.model.primary'], DEFAULT_MODEL);
@@ -72,7 +75,7 @@ test('eight team agents, each with the minimal profile and only its own tools', 
   assert.equal(entries['agents.defaults.systemAgent.agentId'], 'lead');
   for (const agent of TEAM) {
     const entry = entries[`agents.entries.${agent.id}`];
-    assert.equal(entry.workspace, `/var/oc/team/${agent.id}`);
+    assert.equal(entry.workspace, path.join('/var/oc', 'team', agent.id));
     assert.equal(entry.tools.profile, 'minimal');
     for (const risky of RISKY_TOOLS) assert.equal(entry.tools.alsoAllow.includes(risky), false, `${agent.id}: ${risky}`);
   }
@@ -111,7 +114,8 @@ test('the inbox agent reads untrusted customer text, so it gets its own tools an
 
 test('each agent workspace gets its role, the team rules and the company profile', async () => {
   const { agentInstructions } = await import('./setup-gateway.mjs');
-  const teamDir = new URL('../team/', import.meta.url).pathname;
+  // fileURLToPath, not URL.pathname: on Windows the latter gives "/C:/...", which is not a real path.
+  const teamDir = fileURLToPath(new URL('../team/', import.meta.url));
   const { TEAM_IDS } = await import('./gateway-config.mjs');
   for (const id of TEAM_IDS) assert.match(agentInstructions(teamDir, id), /# Your role: /, id);
   const text = agentInstructions(teamDir, 'marketer');
