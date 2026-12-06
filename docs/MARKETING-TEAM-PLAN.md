@@ -3,6 +3,20 @@
 Written 2026-12-06 for Zyqentra Labs. Answers "is the marketing team fully completed?" and sets
 out what gets built, in what order, what each part needs from you, and what it costs.
 
+## Status
+
+Built on 2026-12-06: phases 1 to 7 of the build order below are in the code (agents, tools,
+Content upgrades, Ads page, Inbox page, webhook receiver). Each part switches on when its account
+access is set up: follow [MARKETING-SETUP.md](MARKETING-SETUP.md). Nothing has been run against
+the live Meta, WhatsApp or Google accounts yet, so expect small fixes on first contact.
+
+Two things differ from the plan as first written:
+
+- The Inbox agent does not open cards itself (it has no Workboard access, on purpose). It saves
+  leads, and the Lead opens a card per lead in the daily report.
+- Campaigns do not need the console to pause them at the cap: each is created with a fixed total
+  budget and an end date, so Meta stops it there.
+
 ## Short answer
 
 No. Today the team can plan content and make posts and short videos, and you publish them from
@@ -81,8 +95,8 @@ Eight agents. Lead, Dev and QA keep their jobs. Changes are marked.
 - Reads each new customer message, with the earlier messages in that chat.
 - Drafts a reply from the company profile, services, price list and FAQ you provide.
 - Takes the order: name, business, what they want (website, online store, ZyoraERP, custom
-  software, AI integration), budget range, deadline, phone. Saves it as a lead, opens a card for
-  the Lead, and flags it for you.
+  software, AI integration), budget range, deadline, phone. Saves it as a lead, shown beside the
+  conversation; the Lead opens a card for it in the daily report.
 - Hands over to you, and says so to the customer, for: prices not in your price list, discounts,
   contracts, payments, complaints, anything it is unsure of, or when the customer asks for a person.
 - Starts each chat by saying it is Zyqentra Labs' assistant and that a person is available.
@@ -101,7 +115,7 @@ Assumptions.
 | Publish a post, Reel or story | You, per post | Approve in Content | Unchanged |
 | Start a campaign or boost | You, per proposal | Approve in Ads, inside caps | Unchanged. Agents never spend on their own |
 | Raise a budget, extend dates | You | New approval | Unchanged |
-| Pause a campaign | You, or automatic at the cap | Console pauses at the cap | Unchanged |
+| Pause a campaign | You, or Meta at the approved total | Fixed total budget and end date per campaign | Unchanged |
 | Reply to a customer | You, per reply | **Draft mode**: every reply waits for your click | **Assisted mode**: greetings, opening hours, service list and "what do you need" questions send on their own; everything else still waits |
 | Quote a price, confirm an order, take payment | You | Always you | Unchanged |
 | Change the website | You | Draft pull request, you merge | Unchanged |

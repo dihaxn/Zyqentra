@@ -1,13 +1,17 @@
 # The AI team
 
-Five OpenClaw agents share one Workboard and one content queue. You talk to them in the console
-(**Chat**), see what each is doing (**Team**), track work (**Board**) and approve posts (**Content**).
+Eight OpenClaw agents share one Workboard and one content folder. You talk to them in the console
+(**Chat**), see what each is doing (**Team**), track work (**Board**), approve posts (**Content**),
+approve ad spend (**Ads**) and answer customers (**Inbox**).
 
 | Agent | Role | Tools on top of the minimal profile |
 | --- | --- | --- |
 | 🧭 `lead` | Project manager, your main contact. Plans, assigns, follows up, daily report. | Workboard, memory, delegate to the others (`sessions_spawn`), read the content queue |
-| 📈 `strategist` | Marketing decisions: research, content calendar, ad plans and budgets, reads results. | Web search/fetch, social insights (read-only), content queue (read) |
-| 🎬 `marketer` | Captions, ad copy, images and short videos; queues posts for approval. | `image_generate`, `video_generate`, `view_image`, content queue |
+| 📈 `strategist` | Marketing decisions: research, content calendar, briefs for SEO and Ads, reads results. | Web search/fetch, social, ad and search results (read-only), content queue (read) |
+| 🎬 `marketer` | Posts, Reels, stories, carousels and ad creatives; queues them for approval. | `image_generate`, `video_generate`, `view_image`, content queue |
+| 🔎 `seo` | Site audits, search results, keyword plans, exact page text and blog drafts as cards. | Web search/fetch, `zyqentra-seo` (audit, Search Console, PageSpeed; allowlisted sites, read-only) |
+| 🎯 `ads` | Proposes boosts and campaigns, reads results, proposes pauses. Never spends. | `zyqentra-ads` (propose, list, results), content queue (read), social insights |
+| 💬 `inbox` | Reads customer messages, drafts replies, records order details. Never sends. | `zyqentra-inbox` only. No web, no memory, no delegation, no Workboard; runs on a smaller model |
 | 🛠️ `dev` | ZyoraERP issue triage, implementation plans, PR reviews. | `zyqentra-github` (no merge/push), web fetch |
 | 🧪 `qa` | Checks, preview smoke tests, landing-page audits. | `zyqentra-qa`, `zyqentra-github` |
 
@@ -33,9 +37,11 @@ http://127.0.0.1:18789, or set `ZYQENTRA_SCHEDULES=off` before starting to skip 
 
 | When | Agent | What |
 | --- | --- | --- |
-| Daily 17:47 | lead | Team report: done, in progress, blocked, posts waiting for you |
+| Daily 17:47 | lead | Team report: done, in progress, blocked, posts and ad proposals waiting for you, customers waiting, new leads |
 | Monday 08:41 | strategist | Review last week's results, plan next week as cards for the marketer |
 | Mon/Wed/Fri 10:13 | marketer | Produce and queue the posts assigned to it, fix rejected ones |
+| Tue/Fri 09:23 | ads | Read ad results, propose pauses for weak campaigns and at most two new proposals |
+| Thursday 08:17 | seo | Audit the sites, read search results, open at most three cards with exact fixes |
 | Weekdays 09:07 | dev | Triage Zyora-erp issues and PRs |
 
 Every run costs model tokens; the Team page shows each agent's running total.
@@ -46,10 +52,16 @@ Every run costs model tokens; the Team page shows each agent's running total.
 2. The marketer generates the image or video and calls `zyqentra_social_queue_post`. The post is
    saved as `pending` in the content folder (`.zyqentra-data/content`, or the `content` volume in Docker).
 3. On the **Content** page you see the media and the caption for each platform. Edit the captions,
-   pick platforms, then **Approve & publish**. Or **Reject** with a note: the marketer reads it
-   (`zyqentra_social_list_posts`) and makes a new version.
+   pick platforms, then **Approve and publish**, or pick a time under **When** and **Approve and
+   schedule**. Or **Reject** with a note: the marketer reads it (`zyqentra_social_list_posts`) and
+   makes a new version.
 4. The console publishes with the tokens in its own environment and records the links, or the error
    per platform. Failed platforms can be retried from **Needs attention**.
+
+Formats: feed posts, Reels (Facebook, Instagram, TikTok), stories and image carousels of 2 to 10
+images (Facebook and Instagram). Scheduled posts are published by the console's background pass,
+so the console must be running at that time; a scheduled post can be published early or taken
+back to "waiting for you".
 
 Agents cannot publish: the plugin only writes `pending` posts, and the publishing tokens are only
 in the console's environment (`deploy/publishing.env` or `apps/console/.env.local`).
@@ -75,8 +87,45 @@ See `deploy/publishing.env.example` for every variable.
   for example `GEMINI_API_KEY` (Veo video + Imagen), `FAL_KEY`, `OPENAI_API_KEY` or
   `RUNWAYML_API_SECRET`.
 
-## Paid ads
+## Paid ads: from proposal to running campaign
 
-The strategist writes ad plans (objective, audience, budget in LKR, duration, metric) and the
-marketer makes the creatives and copy variants. You launch them in Meta Ads Manager or TikTok Ads
-Manager: no agent can spend money.
+1. The Ads agent proposes a boost of a published post, a "send message" ad (WhatsApp, Messenger
+   or Instagram) or a traffic ad with `zyqentra_ads_propose`: audience, daily budget, days, reason.
+   The plugin refuses proposals above the caps.
+2. On the **Ads** page you see the creative, the audience, the budget and what is left of the
+   monthly cap. Lower the budget if you like, then **Approve**, or **Reject** with a note.
+3. The console checks the caps again, creates the campaign switched off with a fixed total budget
+   and an end date, then turns it on. If any step fails, the half-made campaign is deleted and
+   the budget is released. **Pause** stops a running campaign at once.
+4. The agent reads results and may propose a pause. It cannot raise a budget or extend dates:
+   that is a new proposal.
+
+Caps: `ZYQENTRA_ADS_DAILY_CAP` per campaign and `ZYQENTRA_ADS_MONTHLY_CAP` for everything, in
+`ZYQENTRA_ADS_CURRENCY`. Also set an account spending limit in Meta Ads Manager. TikTok ads stay
+manual.
+
+## Customer messages: from message to reply
+
+1. A customer writes on Messenger, Instagram or WhatsApp. Meta calls the webhook receiver, which
+   checks Meta's signature. The conversation appears on the **Inbox** page.
+2. About 20 seconds later the console asks the Inbox agent to draft. The agent reads the
+   conversation, saves order details (`zyqentra_inbox_save_lead`) and writes a draft
+   (`zyqentra_inbox_draft_reply`) labelled with what the message is about. It hands over to you,
+   with the reason, for prices not in the company profile, payment, complaints or anything unclear.
+3. **Draft mode** (default): you read the draft, edit it or write your own, and press **Send
+   reply**. **Assisted mode** (`ZYQENTRA_INBOX_MODE=assisted`): short replies the agent labelled
+   as a greeting, services, hours or collecting details send themselves, but only if the console's
+   own check finds no price, percentage, commitment, payment detail or link to an unknown site.
+4. The Lead's daily report lists customers still waiting and new leads, and opens a card per lead.
+
+Replies are possible for 24 hours after the customer's last message. The inbox works only while
+the console is running.
+
+## Search (SEO)
+
+The SEO agent audits allowlisted sites (titles, descriptions, headings, links, sitemap, robots,
+structured data), reads Google Search Console and PageSpeed, and turns findings into cards with
+the exact new text. It does not change any website: page changes go through a draft pull request
+that a person merges.
+
+Setup for all of this, step by step: [MARKETING-SETUP.md](MARKETING-SETUP.md).

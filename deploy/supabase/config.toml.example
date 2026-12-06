@@ -1,0 +1,4 @@
+# Add this to supabase/config.toml if you deploy with the Supabase CLI from a project folder.
+# Meta does not send a Supabase JWT; the function checks Meta's own signature instead.
+[functions.meta-webhook]
+verify_jwt = false

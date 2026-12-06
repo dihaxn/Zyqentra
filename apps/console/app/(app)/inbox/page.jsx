@@ -223,7 +223,7 @@ export default async function InboxPage({ searchParams }) {
       <div className="space-y-6 px-4 py-6 sm:px-8">
         {missing.length > 0 && (
           <Notice title="The inbox is not fully connected yet">
-            <p>Add these to the console’s settings. The setup steps are in docs/MARKETING-TEAM-PLAN.md.</p>
+            <p>Add these to the console’s settings. The setup steps are in docs/MARKETING-SETUP.md.</p>
             <ul className="list-disc pl-5">
               {[...new Set(missing.map(([, problem]) => problem))].map((problem) => (
                 <li key={problem}>{problem}</li>

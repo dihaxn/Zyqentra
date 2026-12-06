@@ -55,6 +55,17 @@ team's accounts. Then schedule the daily report, for example:
 docker compose -f deploy/docker-compose.yml exec gateway openclaw-cli cron add --help
 ```
 
+## 5. Marketing: publishing, ads and the inbox
+
+Copy `deploy/publishing.env.example` to `deploy/publishing.env` and follow
+[MARKETING-SETUP.md](MARKETING-SETUP.md). Those tokens are read by the console only.
+
+Scheduled posts and the inbox work only while the console is running. Customer messages wait in
+the hosted receiver's table meanwhile and are picked up at the next start, but a customer who
+waits more than 24 hours can no longer be answered through the API.
+
+Do not expose the console to the internet for the webhook: use the receiver in `deploy/supabase/`.
+
 ## Upgrades
 
 1. Bump the version in `package.json` (`openclaw`), `apps/console/package.json` (`@openclaw/*`) and
@@ -64,6 +75,8 @@ docker compose -f deploy/docker-compose.yml exec gateway openclaw-cli cron add -
 
 ## Backups
 
+The `content` volume holds posts, media, ad proposals, customer conversations and leads: back it up
+too, and treat it as customer data.
 The `openclaw-state` volume holds cards, sessions and agent memory. Back it up daily, for example with
 `openclaw backup` inside the container or a volume snapshot, and copy it off the server.
 The `erp-checkout` volume can always be re-cloned.
