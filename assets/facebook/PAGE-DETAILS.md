@@ -5,7 +5,8 @@ below is ready to paste. Fields marked **you fill in** need details only you hav
 
 | File | Use | Size |
 |------|-----|------|
-| `profile-picture.png` | Profile picture (recommended) | 1080 x 1080, safe inside the circle crop |
+| `profile-picture-with-name.png` | Profile picture in use: ZQ mark with the ZYQENTRA LABS wordmark | 1080 x 1080, safe inside the circle crop |
+| `profile-picture.png` | Profile picture, mark only (reads better at tiny avatar sizes) | 1080 x 1080 |
 | `profile-picture-alt-orange.png`, `profile-picture-alt-light.png` | Alternate profile pictures | 1080 x 1080 |
 | `cover-banner.png` | Cover photo | 1640 x 924 (16:9) |
 | `page-preview.png` | Mock-up of how both look on desktop and mobile | reference only |
