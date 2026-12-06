@@ -57,6 +57,8 @@ function main() {
     contentDir,
     erpCheckout: process.env.ZYQENTRA_QA_CHECKOUT || undefined,
     model: process.env.ZYQENTRA_AGENT_MODEL || undefined,
+    inboxModel: process.env.ZYQENTRA_INBOX_MODEL || undefined,
+    seoHosts: (process.env.ZYQENTRA_SEO_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean),
   });
   // One validated write for the whole set (a running Gateway owns its config: the CLI routes
   // the write through it, using OPENCLAW_GATEWAY_TOKEN).

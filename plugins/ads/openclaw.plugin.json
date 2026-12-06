@@ -1,0 +1,25 @@
+{
+  "id": "zyqentra-ads",
+  "name": "Zyqentra Ads",
+  "description": "Propose Meta ad campaigns and post boosts for human approval, list proposals and read ad results. Cannot spend or launch anything.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "contentDir": {
+        "type": "string",
+        "description": "Folder shared with the console that holds the proposals and the post queue."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "zyqentra_ads_propose",
+      "zyqentra_ads_list",
+      "zyqentra_ads_insights"
+    ]
+  }
+}

@@ -12,10 +12,12 @@ const NAV = [
   { href: '/', label: 'Board', icon: 'board', match: (path) => path === '/' },
   { href: '/team', label: 'Team', icon: 'team', match: (path) => path.startsWith('/team') },
   { href: '/chat/lead', label: 'Chat', icon: 'chat', match: (path) => path.startsWith('/chat') },
-  { href: '/content', label: 'Content', icon: 'content', match: (path) => path.startsWith('/content') },
+  { href: '/content', label: 'Content', icon: 'content', count: 'pending', match: (path) => path.startsWith('/content') },
+  { href: '/ads', label: 'Ads', icon: 'ads', count: 'ads', match: (path) => path.startsWith('/ads') },
+  { href: '/inbox', label: 'Inbox', icon: 'inbox', count: 'inbox', match: (path) => path.startsWith('/inbox') },
 ];
 
-function NavLinks({ pathname, pending, compact }) {
+function NavLinks({ pathname, counts, compact }) {
   return NAV.map((item) => {
     const active = item.match(pathname);
     return (
@@ -31,8 +33,8 @@ function NavLinks({ pathname, pending, compact }) {
       >
         <Icon name={item.icon} className={compact ? 'size-4' : 'size-5'} />
         {item.label}
-        {item.label === 'Content' && pending > 0 && (
-          <span className="ml-auto rounded-full bg-brand-orange px-1.5 text-xs font-semibold tabular-nums text-brand-ink">{pending}</span>
+        {item.count && counts?.[item.count] > 0 && (
+          <span className="ml-auto rounded-full bg-brand-orange px-1.5 text-xs font-semibold tabular-nums text-brand-ink">{counts[item.count]}</span>
         )}
       </Link>
     );
@@ -68,7 +70,7 @@ export function Shell({ initial, children }) {
           <Wordmark className="h-[1.6rem] w-auto" />
         </Link>
         <nav aria-label="Main" className="space-y-1 px-3">
-          <NavLinks pathname={pathname} pending={status?.pending ?? 0} />
+          <NavLinks pathname={pathname} counts={status} />
         </nav>
 
         <section aria-labelledby="crew-heading" className="mt-8 px-3">
@@ -132,7 +134,7 @@ export function Shell({ initial, children }) {
             </form>
           </div>
           <nav aria-label="Main" className="relative flex gap-1 overflow-x-auto px-3 pb-3">
-            <NavLinks pathname={pathname} pending={status?.pending ?? 0} compact />
+            <NavLinks pathname={pathname} counts={status} compact />
           </nav>
         </div>
         {children}

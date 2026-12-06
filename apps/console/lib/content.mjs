@@ -8,11 +8,23 @@ import path from 'node:path';
 export const PLATFORMS = ['facebook', 'instagram', 'tiktok'];
 export const PLATFORM_LABELS = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
 export const POST_ID = /^\d{8}-[0-9a-f]{10}$/;
-export const MEDIA_FILE = /^(\d{8}-[0-9a-f]{10})\.(jpg|png|webp|mp4|mov)$/;
+// The first media file is <id>.<ext>; further carousel images are <id>-2.<ext> to <id>-10.<ext>.
+export const MEDIA_FILE = /^(\d{8}-[0-9a-f]{10})(?:-([2-9]|10))?\.(jpg|png|webp|mp4|mov)$/;
+export const FORMAT_LABELS = { post: 'Post', reel: 'Reel', story: 'Story', carousel: 'Carousel' };
 export const MEDIA_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime' };
 // A post can be (re)published from these states; "publishing" is held by one request at a time.
 export const PUBLISHABLE = new Set(['pending', 'approved', 'failed', 'partial']);
 export const MAX_CAPTION = 2200;
+
+/** Times shown to the owner use the business's time zone, not the server's (Docker runs in UTC). */
+export function formatWhen(ms, env = process.env) {
+  const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: env.ZYQENTRA_TIMEZONE || 'Asia/Colombo' };
+  try {
+    return new Date(ms).toLocaleString('en-GB', options);
+  } catch {
+    return new Date(ms).toLocaleString('en-GB', { ...options, timeZone: 'Asia/Colombo' });
+  }
+}
 
 export function contentDir() {
   return process.env.ZYQENTRA_CONTENT_DIR || path.resolve(process.cwd(), '..', '..', '.zyqentra-data', 'content');
@@ -72,6 +84,22 @@ export function groupPosts(posts) {
   };
 }
 
+/** post, reel, story or carousel. */
+export function postFormat(post) {
+  if (Array.isArray(post.more) && post.more.length > 0) return 'carousel';
+  return ['reel', 'story'].includes(post.format) ? post.format : 'post';
+}
+
+/** Every media file of a post, the first one first. */
+export function postMedia(post) {
+  return post.media ? [post.media, ...(Array.isArray(post.more) ? post.more : [])] : [];
+}
+
+/** Approved posts whose planned time has come. */
+export function duePosts(posts, now) {
+  return posts.filter((post) => post.status === 'approved' && Number.isFinite(post.publishAt) && post.publishAt <= now);
+}
+
 /** The caption actually sent to one platform. */
 export function captionFor(post, platform) {
   return (post.captions?.[platform] ?? post.caption ?? '').trim();
@@ -81,7 +109,7 @@ export function captionFor(post, platform) {
  * Validate the review form: which platforms to publish to now (default all of the post's
  * platforms that have not been published yet) and any caption edits.
  */
-export function parseApproval(post, form) {
+export function parseApproval(post, form, now = Date.now()) {
   const chosen = PLATFORMS.filter((platform) => form.get(`platform-${platform}`) === 'on');
   if (chosen.length === 0) return { error: 'Pick at least one platform.' };
   for (const platform of chosen) {
@@ -97,6 +125,15 @@ export function parseApproval(post, form) {
     if (text.length > MAX_CAPTION) return { error: `The ${PLATFORM_LABELS[platform]} caption is longer than ${MAX_CAPTION} characters.` };
     if (text !== post.caption) captions[platform] = text;
     else delete captions[platform];
+  }
+  // "Publish at" is optional: empty means now. The browser sends an ISO time, so time zones cannot drift.
+  const when = form.get('publishAt');
+  if (typeof when === 'string' && when.trim() !== '') {
+    const publishAt = new Date(when).getTime();
+    if (Number.isNaN(publishAt)) return { error: 'The publish time is not a valid date.' };
+    if (publishAt < now - 60_000) return { error: 'The publish time is in the past.' };
+    if (publishAt > now + 60 * 86_400_000) return { error: 'Schedule at most 60 days ahead.' };
+    if (publishAt > now + 60_000) return { platforms: chosen, captions, publishAt };
   }
   return { platforms: chosen, captions };
 }

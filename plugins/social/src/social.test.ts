@@ -80,6 +80,38 @@ describe("queue", () => {
     expect(() => s.queue({ platforms: ["facebook"], caption: "   " })).toThrow(/empty/);
   });
 
+  it("queues reels, stories and carousels with their own rules", () => {
+    const s = store();
+    const video = file(media, "reel.mp4", 500);
+    const one = file(media, "1.png");
+    const two = file(media, "2.jpg");
+    const reel = s.queue({ platforms: ["facebook", "instagram", "tiktok"], caption: "Fast billing", mediaPath: video, format: "Reel" });
+    expect(reel.format).toBe("reel");
+    expect(JSON.parse(readFileSync(path.join(content, "posts", `${reel.id}.json`), "utf8")).format).toBe("reel");
+    expect(() => s.queue({ platforms: ["instagram"], caption: "x", mediaPath: one, format: "reel" })).toThrow(/needs a vertical video/);
+
+    const story = s.queue({ platforms: ["instagram"], caption: "Today", mediaPath: one, format: "story" });
+    expect(story.format).toBe("story");
+    expect(() => s.queue({ platforms: ["tiktok"], caption: "x", mediaPath: video, format: "story" })).toThrow(/facebook and instagram only/);
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", format: "story" })).toThrow(/needs an image or video/);
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", format: "live" })).toThrow(/format must be/);
+
+    const carousel = s.queue({ platforms: ["facebook", "instagram"], caption: "3 reasons", mediaPaths: [one, two] });
+    expect(carousel).toMatchObject({ format: "carousel", media: { kind: "image", count: 2 } });
+    const saved = JSON.parse(readFileSync(path.join(content, "posts", `${carousel.id}.json`), "utf8"));
+    expect(saved.media.file).toBe(`${carousel.id}.png`);
+    expect(saved.more).toEqual([{ file: `${carousel.id}-2.jpg`, kind: "image", mimeType: "image/jpeg", bytes: 64 }]);
+    expect(saved.format).toBeUndefined();
+    expect(readdirSync(path.join(content, "media"))).toEqual(expect.arrayContaining([`${carousel.id}.png`, `${carousel.id}-2.jpg`]));
+    expect(s.list().posts.find((post) => post.id === carousel.id)).toMatchObject({ id: carousel.id, format: "carousel" });
+
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", mediaPaths: [one, video] })).toThrow(/images only/);
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", mediaPaths: [one, two], format: "story" })).toThrow(/carousel is a feed post/);
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", mediaPath: one, mediaPaths: [one, two] })).toThrow(/not both/);
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", mediaPaths: Array(11).fill(one) })).toThrow(/at most 10/);
+    expect(() => s.queue({ platforms: ["facebook"], caption: "x", mediaPaths: [one, path.join(outside, "leak.png")] })).toThrow(/No file|OpenClaw media folder/);
+  });
+
   it("enforces caption and hashtag limits and date format", () => {
     const s = store();
     expect(() => s.queue({ platforms: ["facebook"], caption: "a".repeat(2201) })).toThrow(/2200/);

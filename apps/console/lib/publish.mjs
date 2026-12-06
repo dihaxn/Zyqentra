@@ -8,6 +8,8 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ZYQENTRA_MEDIA_BUCKET (public bucket, default zyqentra-media)
 //     Instagram fetches media from a public URL, so media is uploaded there first.
 
+import { postFormat } from './content.mjs';
+
 const GRAPH = 'https://graph.facebook.com';
 const TIKTOK = 'https://open.tiktokapis.com/v2';
 const MB = 1024 * 1024;
@@ -98,9 +100,62 @@ export function createPublisher({ settings, fetchImpl = fetch, sleep = (ms) => n
     return link;
   }
 
-  async function facebook(post, caption, media) {
+  /** Facebook's resumable upload for Reels and video stories: start, send the file, finish. */
+  async function facebookVideoUpload(page, edge, media, finish) {
+    const started = await graph('POST', `${page}/${edge}`, new URLSearchParams({ upload_phase: 'start' }));
+    const videoId = numericId(started.video_id, 'Facebook video id');
+    if (!/^https:\/\/rupload\.facebook\.com\//.test(started.upload_url ?? '')) throw new Error('Facebook returned an unexpected upload host.');
+    const hosted = settings.storage ? await publicUrl(media.file, media.bytes, media.mimeType) : null;
+    const upload = await fetchImpl(started.upload_url, {
+      method: 'POST',
+      headers: hosted
+        ? { Authorization: `OAuth ${settings.meta.token}`, file_url: hosted }
+        : { Authorization: `OAuth ${settings.meta.token}`, offset: '0', file_size: String(media.bytes.length), 'Content-Type': 'application/octet-stream' },
+      ...(hosted ? {} : { body: media.bytes }),
+    });
+    const uploaded = await upload.json().catch(() => ({}));
+    if (!upload.ok || uploaded?.success === false) throw new Error(`Facebook video upload failed: ${uploaded?.error?.message ?? `HTTP ${upload.status}`}`);
+    const done = await graph('POST', `${page}/${edge}`, new URLSearchParams({ upload_phase: 'finish', video_id: videoId, ...finish }));
+    return { videoId, done };
+  }
+
+  /** Upload a photo without publishing it, to attach to a story or a multi-photo post. */
+  async function facebookUnpublishedPhoto(page, media) {
+    const hosted = settings.storage ? await publicUrl(media.file, media.bytes, media.mimeType) : null;
+    let body;
+    if (hosted) body = new URLSearchParams({ url: hosted, published: 'false' });
+    else {
+      body = new FormData();
+      body.set('source', new Blob([media.bytes], { type: media.mimeType }), media.file);
+      body.set('published', 'false');
+    }
+    return numericId((await graph('POST', `${page}/photos`, body)).id, 'Facebook photo id');
+  }
+
+  async function facebook(post, caption, media, files) {
     if (!settings.meta) throw new Error('Set META_PAGE_ACCESS_TOKEN for the console.');
     const page = numericId(settings.meta.pageId, 'META_PAGE_ID');
+    const format = postFormat(post);
+    if (format === 'story') {
+      if (!media) throw new Error('A story needs an image or video.');
+      if (media.kind === 'video') {
+        const { videoId, done } = await facebookVideoUpload(page, 'video_stories', media, {});
+        return { id: done.post_id ?? videoId, url: null, note: 'Story: visible for 24 hours.' };
+      }
+      const story = await graph('POST', `${page}/photo_stories`, new URLSearchParams({ photo_id: await facebookUnpublishedPhoto(page, media) }));
+      return { id: story.post_id ?? null, url: null, note: 'Story: visible for 24 hours.' };
+    }
+    if (format === 'reel') {
+      if (media?.kind !== 'video') throw new Error('A reel needs a video.');
+      const { videoId } = await facebookVideoUpload(page, 'video_reels', media, { video_state: 'PUBLISHED', description: caption });
+      return { id: videoId, url: `https://www.facebook.com/reel/${videoId}` };
+    }
+    if (format === 'carousel') {
+      const body = new URLSearchParams({ message: caption });
+      for (const [index, file] of files.entries()) body.set(`attached_media[${index}]`, JSON.stringify({ media_fbid: await facebookUnpublishedPhoto(page, file) }));
+      const data = await graph('POST', `${page}/feed`, body);
+      return { id: data.id, url: `https://www.facebook.com/${data.id}` };
+    }
     if (!media) {
       const data = await graph('POST', `${page}/feed`, new URLSearchParams({ message: caption }));
       return { id: data.id, url: `https://www.facebook.com/${data.id}` };
@@ -129,21 +184,39 @@ export function createPublisher({ settings, fetchImpl = fetch, sleep = (ms) => n
     return { id: data.id, url: `https://www.facebook.com/${page}/videos/${data.id}` };
   }
 
-  async function instagram(post, caption, media) {
+  /** Instagram's API only accepts JPEG images: convert and host anything else. */
+  async function instagramImageUrl(post, media) {
+    let jpeg = media;
+    if (media.mimeType !== 'image/jpeg') {
+      if (!toJpeg) throw new Error('Instagram needs a JPEG image and no converter is available.');
+      jpeg = { ...media, file: media.file.replace(/\.[a-z0-9]+$/, '.jpg'), bytes: await toJpeg(media.bytes), mimeType: 'image/jpeg' };
+    }
+    return publicUrl(jpeg.file, jpeg.bytes, jpeg.mimeType);
+  }
+
+  async function instagram(post, caption, media, files) {
     if (!settings.meta) throw new Error('Set META_PAGE_ACCESS_TOKEN for the console.');
     const user = numericId(settings.meta.igUserId, 'META_IG_USER_ID');
     if (!media) throw new Error('Instagram posts need an image or video.');
+    const format = postFormat(post);
     let params;
-    let wait;
-    if (media.kind === 'image') {
-      // Instagram's API only accepts JPEG images.
-      let jpeg = media;
-      if (media.mimeType !== 'image/jpeg') {
-        if (!toJpeg) throw new Error('Instagram needs a JPEG image and no converter is available.');
-        jpeg = { ...media, file: `${post.id}.jpg`, bytes: await toJpeg(media.bytes), mimeType: 'image/jpeg' };
+    let wait = 12; // up to a minute
+    if (format === 'carousel') {
+      const children = [];
+      for (const file of files) {
+        const child = await graph('POST', `${user}/media`, new URLSearchParams({ image_url: await instagramImageUrl(post, file), is_carousel_item: 'true' }));
+        children.push(numericId(child.id, 'Instagram container id'));
       }
-      params = new URLSearchParams({ image_url: await publicUrl(jpeg.file, jpeg.bytes, jpeg.mimeType), caption });
-      wait = 12; // up to a minute
+      params = new URLSearchParams({ media_type: 'CAROUSEL', children: children.join(','), caption });
+    } else if (format === 'story') {
+      // Stories carry no caption.
+      params =
+        media.kind === 'image'
+          ? new URLSearchParams({ media_type: 'STORIES', image_url: await instagramImageUrl(post, media) })
+          : new URLSearchParams({ media_type: 'STORIES', video_url: await publicUrl(media.file, media.bytes, media.mimeType) });
+      if (media.kind === 'video') wait = 60;
+    } else if (media.kind === 'image') {
+      params = new URLSearchParams({ image_url: await instagramImageUrl(post, media), caption });
     } else {
       params = new URLSearchParams({ media_type: 'REELS', video_url: await publicUrl(media.file, media.bytes, media.mimeType), caption, share_to_feed: 'true' });
       wait = 60; // up to five minutes
@@ -160,7 +233,7 @@ export function createPublisher({ settings, fetchImpl = fetch, sleep = (ms) => n
     const published = await graph('POST', `${user}/media_publish`, new URLSearchParams({ creation_id: containerId }));
     const id = numericId(published.id, 'Instagram media id');
     const details = await graph('GET', `${id}?fields=permalink`).catch(() => ({}));
-    return { id, url: details.permalink ?? null };
+    return { id, url: details.permalink ?? null, ...(format === 'story' ? { note: 'Story: visible for 24 hours.' } : {}) };
   }
 
   async function tiktokVideo(post, caption, media) {
@@ -205,12 +278,13 @@ export function createPublisher({ settings, fetchImpl = fetch, sleep = (ms) => n
 
   return {
     /** Publish one post to the chosen platforms, one after another; never throws. */
-    async publish(post, platforms, media, now = () => Date.now()) {
+    async publish(post, platforms, media, now = () => Date.now(), more = []) {
       const results = {};
+      const files = media ? [media, ...more] : [];
       for (const platform of platforms) {
         const caption = (post.captions?.[platform] ?? post.caption ?? '').trim();
         try {
-          const outcome = await handlers[platform](post, caption, media);
+          const outcome = await handlers[platform](post, caption, media, files);
           results[platform] = { status: 'published', ...outcome, at: now() };
         } catch (error) {
           results[platform] = { status: 'failed', error: error instanceof Error ? error.message : String(error), at: now() };
