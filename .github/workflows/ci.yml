@@ -22,3 +22,15 @@ jobs:
       # Real-browser smoke tests need Chromium matching the pinned playwright-core.
       - run: npx playwright-core install --with-deps chromium
       - run: npm run verify
+
+  auto-deploy-windows:
+    # scripts/auto-deploy.ps1 runs under Windows PowerShell on the team's PC, so test it there too.
+    # The PC only waits for `verify` before it deploys; this job guards the deploy script itself.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/auto-deploy.test.mjs
