@@ -9,7 +9,7 @@ test('points the Gateway at the repo plugins and skills', () => {
   assert.deepEqual(
     entries['plugins.load.paths'],
     // path.join, so the expectation also holds on Windows, where separators are backslashes.
-    ['github', 'qa', 'social', 'seo', 'ads', 'inbox'].map((name) => path.join('/srv/zyqentra', 'plugins', name)),
+    ['github', 'qa', 'social', 'seo', 'ads', 'inbox', 'memory'].map((name) => path.join('/srv/zyqentra', 'plugins', name)),
   );
   assert.deepEqual(entries['skills.load.extraDirs'], [path.join('/srv/zyqentra', 'skills')]);
   assert.equal(entries['plugins.entries.workboard.enabled'], true);
@@ -96,6 +96,43 @@ test('eight team agents, each with the minimal profile and only its own tools', 
   assert.deepEqual(having('zyqentra-seo'), ['seo']);
   assert.deepEqual(entries['plugins.entries.zyqentra-ads.config'], { contentDir: '/data/content' });
   assert.deepEqual(entries['plugins.entries.zyqentra-inbox.config'], { contentDir: '/data/content' });
+  // Everyone but the inbox agent can save memory and team notes.
+  assert.deepEqual(having('zyqentra-memory'), ['lead', 'strategist', 'marketer', 'seo', 'ads', 'dev', 'qa']);
+  assert.deepEqual(entries['plugins.entries.zyqentra-memory.config'], { contentDir: '/data/content' });
+});
+
+test('three model tiers: planners, workers and a light model for internal chatter', async () => {
+  const { MODEL_TIERS } = await import('./gateway-config.mjs');
+  const entries = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra' }));
+  const agent = (id) => entries[`agents.entries.${id}`];
+  for (const id of ['lead', 'strategist']) {
+    assert.deepEqual(agent(id).model, { primary: MODEL_TIERS.plan, fallbacks: [MODEL_TIERS.work] }, id);
+    assert.equal(agent(id).thinkingDefault, 'high', id);
+  }
+  for (const id of ['marketer', 'seo', 'ads', 'dev', 'qa']) {
+    assert.equal(agent(id).model, MODEL_TIERS.work, id);
+    assert.equal(agent(id).thinkingDefault, 'medium', id);
+  }
+  assert.equal(agent('inbox').model, MODEL_TIERS.light);
+  assert.equal(entries['agents.defaults.model.primary'], MODEL_TIERS.work);
+  for (const key of ['agents.defaults.utilityModel', 'agents.defaults.compaction.model', 'agents.defaults.subagents.model']) {
+    assert.equal(entries[key], MODEL_TIERS.light, key);
+  }
+  assert.match(MODEL_TIERS.plan, /^anthropic\/claude-opus-/);
+  assert.match(MODEL_TIERS.work, /^anthropic\/claude-sonnet-/);
+  assert.match(MODEL_TIERS.light, /^anthropic\/claude-haiku-/);
+
+  // Each tier can be changed; the older single setting still sets the work tier.
+  const custom = Object.fromEntries(
+    gatewayConfigEntries({ root: '/srv/zyqentra', model: 'anthropic/old', models: { plan: 'anthropic/p', light: 'anthropic/l' } }),
+  );
+  assert.deepEqual(custom['agents.entries.lead'].model, { primary: 'anthropic/p', fallbacks: ['anthropic/old'] });
+  assert.equal(custom['agents.entries.seo'].model, 'anthropic/old');
+  assert.equal(custom['agents.entries.inbox'].model, 'anthropic/l');
+  assert.equal(custom['agents.defaults.utilityModel'], 'anthropic/l');
+  // No fallback to itself when plan and work are the same model.
+  const same = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', models: { plan: 'anthropic/x', work: 'anthropic/x' } }));
+  assert.equal(same['agents.entries.lead'].model, 'anthropic/x');
 });
 
 test('the inbox agent reads untrusted customer text, so it gets its own tools and nothing else', async () => {
@@ -109,7 +146,6 @@ test('the inbox agent reads untrusted customer text, so it gets its own tools an
   const custom = Object.fromEntries(gatewayConfigEntries({ root: '/srv/zyqentra', inboxModel: 'anthropic/claude-sonnet-5-5', seoHosts: ['zyqentra.com'] }));
   assert.equal(custom['agents.entries.inbox'].model, 'anthropic/claude-sonnet-5-5');
   assert.deepEqual(custom['plugins.entries.zyqentra-seo.config'], { allowedHosts: ['zyqentra.com'] });
-  assert.equal('model' in entries['agents.entries.lead'], false);
 });
 
 test('each agent workspace gets its role, the team rules and the company profile', async () => {

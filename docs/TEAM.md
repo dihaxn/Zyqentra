@@ -6,7 +6,7 @@ approve ad spend (**Ads**) and answer customers (**Inbox**).
 
 | Agent | Role | Tools on top of the minimal profile |
 | --- | --- | --- |
-| 🧭 `lead` | Project manager, your main contact. Plans, assigns, follows up, daily report. | Workboard, memory, delegate to the others (`sessions_spawn`), read the content queue |
+| 🧭 `lead` | Project manager, your main contact. Plans, assigns, follows up, daily report. | Workboard, memory (read and save), delegate to the others (`sessions_spawn`), read the content queue |
 | 📈 `strategist` | Marketing decisions: research, content calendar, briefs for SEO and Ads, reads results. | Web search/fetch, social, ad and search results (read-only), content queue (read) |
 | 🎬 `marketer` | Posts, Reels, stories, carousels and ad creatives; queues them for approval. | `image_generate`, `video_generate`, `view_image`, content queue |
 | 🔎 `seo` | Site audits, search results, keyword plans, exact page text and blog drafts as cards. | Web search/fetch, `zyqentra-seo` (audit, Search Console, PageSpeed; allowlisted sites, read-only) |
@@ -17,6 +17,35 @@ approve ad spend (**Ads**) and answer customers (**Inbox**).
 
 No agent has a shell, file writes, plugin or config changes, a browser, desktop control or
 messaging channels. Configured in `scripts/gateway-config.mjs` (`TEAM`); tests check the limits.
+In the console sidebar the crew is grouped as **Lead**, **Marketing** (strategist, marketer, SEO,
+ads, inbox) and **Engineering** (dev, QA).
+
+## Models: three tiers
+
+| Tier | Default model | Who | Thinking |
+| --- | --- | --- | --- |
+| Plan | `anthropic/claude-opus-5-5` (falls back to the work model) | Lead, Strategist | high |
+| Work | `anthropic/claude-sonnet-5-5` | Marketer, SEO, Ads, Dev, QA | medium |
+| Light | `anthropic/claude-haiku-5-5` | Inbox, and the internal chatter below | low |
+
+Internal chatter runs on the light model: session titles, summaries and activity recaps, the
+summary written when a long conversation is compacted, and helper runs an agent starts for itself.
+When the Lead hands work to another agent, that agent works on its own tier's model.
+
+Change a tier in `deploy/.env` (or `.env` for `npm run gateway:dev`) and restart:
+`ZYQENTRA_PLAN_MODEL`, `ZYQENTRA_WORK_MODEL`, `ZYQENTRA_LIGHT_MODEL`, and `ZYQENTRA_INBOX_MODEL`
+for the Inbox agent alone. On a Claude Pro/Max plan the plan tier uses your limits fastest; set
+`ZYQENTRA_PLAN_MODEL=anthropic/claude-sonnet-5-5` if you hit them.
+
+## Memory
+
+OpenClaw loads each agent's `MEMORY.md` at the start of every session and searches its
+`memory/*.md` notes with `memory_search`. The agents have no file tools, so the `zyqentra-memory`
+plugin gives them the writes: `zyqentra_memory_remember` (one line in `MEMORY.md`),
+`zyqentra_memory_note` (today's notes) and `zyqentra_team_note` / `zyqentra_team_notes` (notes the
+whole team shares, in the content folder at `team/notes.md`). They refuse phone numbers, email
+addresses and keys. The Inbox agent has none of them. In Docker the files live in the
+`openclaw-state` volume (`/home/node/.openclaw/team/<id>/`); edit or delete lines there if a memory is wrong.
 
 ## Where their instructions come from
 

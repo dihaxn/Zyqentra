@@ -57,6 +57,11 @@ function main() {
     contentDir,
     erpCheckout: process.env.ZYQENTRA_QA_CHECKOUT || undefined,
     model: process.env.ZYQENTRA_AGENT_MODEL || undefined,
+    models: {
+      plan: process.env.ZYQENTRA_PLAN_MODEL || undefined,
+      work: process.env.ZYQENTRA_WORK_MODEL || undefined,
+      light: process.env.ZYQENTRA_LIGHT_MODEL || undefined,
+    },
     inboxModel: process.env.ZYQENTRA_INBOX_MODEL || undefined,
     seoHosts: (process.env.ZYQENTRA_SEO_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean),
   });

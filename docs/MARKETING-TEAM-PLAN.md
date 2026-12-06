@@ -17,6 +17,36 @@ Two things differ from the plan as first written:
 - Campaigns do not need the console to pause them at the cap: each is created with a fixed total
   budget and an end date, so Meta stops it there.
 
+## What is still missing (checked 2026-12-06)
+
+### Your side: the switches, in the order that unlocks the most
+
+| # | What | Unlocks | Where |
+| --- | --- | --- | --- |
+| 1 | A Claude key or plan token (`ANTHROPIC_API_KEY`, or `ANTHROPIC_OAUTH_TOKEN` from `claude setup-token`, which starts `sk-ant-oat01-`) | Every agent. Without it each chat ends in `missing-provider-auth`. | `deploy/.env`, then restart |
+| 2 | An image and video key: `GEMINI_API_KEY` (best: Imagen, Veo and web search in one) or `FAL_KEY` / `OPENAI_API_KEY` / `RUNWAYML_API_SECRET` | The Marketer's images and Reels, and web search for the Strategist and SEO | `deploy/.env` |
+| 3 | Real prices, opening hours, payment and order steps | Correct answers in posts and customer replies | `team/COMPANY.md` |
+| 4 | Meta app, Page token and Instagram account id, plus a Supabase project with a public `zyqentra-media` bucket | Publishing to Facebook and Instagram | `deploy/publishing.env` ([setup](MARKETING-SETUP.md) steps 2 to 4) |
+| 5 | Ad account id and an ads token, a payment method in Ads Manager, and your OK on the caps (LKR 1,500 a day, 20,000 a month) | Boosts and campaigns | `deploy/publishing.env` (step 6) |
+| 6 | The webhook receiver, the app secret and verify token, a WhatsApp Cloud API number, Instagram App Review | Reading and answering Messenger, Instagram and WhatsApp | step 7 |
+| 7 | A Search Console service account (and optionally a PageSpeed key) | The SEO agent's search data | `deploy/.env` (step 5) |
+| 8 | A TikTok access token (posts stay private until TikTok audits the app) | TikTok publishing | `deploy/publishing.env` |
+
+### Not built yet
+
+- **Comment replies.** The Inbox handles direct messages only; public comments on posts are not
+  read or answered.
+- **A Leads page.** The Inbox agent saves order details, but the console has no page to see them
+  or mark them won or lost; they only appear in the Lead's daily report.
+- **A results page.** Agents read reach and engagement, but the console shows no chart of how
+  posts and ads did over time.
+- **The real logo on images.** The Marketer generates images from a text brief; it cannot place
+  the actual logo file from `assets/brand/` on them yet.
+- **Google Business Profile** (posts, reviews) and **email newsletters** are not covered.
+- **A Team notes page.** The team now saves shared notes (`team/notes.md` in the content
+  folder); the console does not show them yet.
+- **First live run.** Nothing has run against the real Meta, WhatsApp, TikTok or Google accounts.
+
 ## Short answer
 
 No. Today the team can plan content and make posts and short videos, and you publish them from

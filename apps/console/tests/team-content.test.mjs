@@ -8,7 +8,7 @@ import { chatItems, parseChatMessage } from '../lib/chat.mjs';
 import { claimPost, groupPosts, listPosts, parseApproval, readPost, summarizeResults, writePost } from '../lib/content.mjs';
 import { assertAllowedMethod } from '../lib/gateway-methods.mjs';
 import { createPublisher, publishReadiness, publishSettings, tiktokChunks } from '../lib/publish.mjs';
-import { TEAM_IDS, mainSessionKey } from '../lib/team.mjs';
+import { TEAM, TEAM_IDS, TIER_LABELS, crewBySection, mainSessionKey } from '../lib/team.mjs';
 
 function form(values) {
   const data = new FormData();
@@ -43,6 +43,28 @@ test('console team ids match the Gateway team config', async () => {
   assert.deepEqual([...TEAM_IDS].sort(), [...configured].sort());
   assert.equal(mainSessionKey('lead'), 'agent:lead:main');
   assert.throws(() => mainSessionKey('main'), /Unknown agent/);
+});
+
+test('the crew sidebar groups agents into sections that match the Gateway, each with a model tier', async () => {
+  const { TEAM: configured, MODEL_TIERS } = await import('../../../scripts/gateway-config.mjs');
+  for (const agent of configured) {
+    const shown = TEAM.find((member) => member.id === agent.id);
+    assert.equal(shown.section, agent.section, agent.id);
+    assert.equal(shown.tier, agent.tier, agent.id);
+    assert.ok(MODEL_TIERS[shown.tier], agent.id);
+    assert.ok(TIER_LABELS[shown.tier], agent.id);
+  }
+  const sections = crewBySection();
+  assert.deepEqual(
+    sections.map((section) => [section.label, section.agents.map((agent) => agent.id)]),
+    [
+      ['Lead', ['lead']],
+      ['Marketing', ['strategist', 'marketer', 'seo', 'ads', 'inbox']],
+      ['Engineering', ['dev', 'qa']],
+    ],
+  );
+  // Every agent shows up exactly once.
+  assert.equal(sections.flatMap((section) => section.agents).length, TEAM.length);
 });
 
 test('the console may chat and read the roster, nothing more', () => {

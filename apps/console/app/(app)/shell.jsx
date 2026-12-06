@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { TEAM } from '../../lib/team.mjs';
+import { TEAM, crewBySection } from '../../lib/team.mjs';
 import { signOut } from '../login/actions';
 import { Avatar, BrandMark, Icon, Wordmark } from '../ui';
 import { shellStatus } from './shell-actions';
@@ -69,44 +69,57 @@ export function Shell({ initial, children }) {
           <BrandMark className="h-8 w-auto shrink-0" />
           <Wordmark className="h-[1.6rem] w-auto" />
         </Link>
-        <nav aria-label="Main" className="space-y-1 px-3">
-          <NavLinks pathname={pathname} counts={status} />
-        </nav>
+        {/* Menu and crew scroll together, so the gateway status and sign-out stay in view on short screens. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+          <nav aria-label="Main" className="space-y-1 px-3">
+            <NavLinks pathname={pathname} counts={status} />
+          </nav>
 
-        <section aria-labelledby="crew-heading" className="mt-8 px-3">
-          <div className="flex items-baseline justify-between px-3 pb-2">
-            <h2 id="crew-heading" className="text-sm font-semibold text-stone-500 dark:text-stone-400">
-              Your crew
-            </h2>
-            <span className="text-xs tabular-nums text-stone-500 dark:text-stone-400">
-              {working > 0 ? `${working} working` : 'all idle'}
-            </span>
-          </div>
-          <ul className="space-y-0.5">
-            {TEAM.map((agent) => {
-              const active = pathname === `/chat/${agent.id}`;
-              return (
-                <li key={agent.id}>
-                  <Link
-                    href={`/chat/${agent.id}`}
-                    aria-current={active ? 'page' : undefined}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-1.5 ${
-                      active ? 'bg-white shadow-sm dark:bg-stone-800' : 'hover:bg-stone-200/70 dark:hover:bg-stone-800/70'
-                    }`}
-                  >
-                    <Avatar agent={agent} size="sm" busy={Boolean(status?.busy?.[agent.id])} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{agent.name}</span>
-                      <span className="block truncate text-xs text-stone-500 dark:text-stone-400">{agent.role}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+          <section aria-labelledby="crew-heading" className="mt-6 px-3">
+            <div className="flex items-baseline justify-between px-3 pb-2">
+              <h2 id="crew-heading" className="text-sm font-semibold text-stone-500 dark:text-stone-400">
+                Your crew
+              </h2>
+              <span className="text-xs tabular-nums text-stone-500 dark:text-stone-400">
+                {working > 0 ? `${working} working` : 'all idle'}
+              </span>
+            </div>
+            {crewBySection().map((section) => (
+              <div key={section.id} role="group" aria-labelledby={`crew-${section.id}`} className="mt-1 first:mt-0">
+                <h3
+                  id={`crew-${section.id}`}
+                  className="px-3 pb-0.5 pt-2 text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500"
+                >
+                  {section.label}
+                </h3>
+                <ul className="space-y-0.5">
+                  {section.agents.map((agent) => {
+                    const active = pathname === `/chat/${agent.id}`;
+                    return (
+                      <li key={agent.id}>
+                        <Link
+                          href={`/chat/${agent.id}`}
+                          aria-current={active ? 'page' : undefined}
+                          className={`flex items-center gap-3 rounded-lg px-3 py-1.5 ${
+                            active ? 'bg-white shadow-sm dark:bg-stone-800' : 'hover:bg-stone-200/70 dark:hover:bg-stone-800/70'
+                          }`}
+                        >
+                          <Avatar agent={agent} size="sm" busy={Boolean(status?.busy?.[agent.id])} />
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">{agent.name}</span>
+                            <span className="block truncate text-xs text-stone-500 dark:text-stone-400">{agent.role}</span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </section>
+        </div>
 
-        <div className="mt-auto space-y-1 border-t border-stone-200 px-3 py-4 dark:border-stone-800">
+        <div className="shrink-0 space-y-1 border-t border-stone-200 px-3 py-4 dark:border-stone-800">
           <p className="flex items-center gap-2 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
             <span className={`size-2 rounded-full ${status?.gatewayOk ? 'bg-emerald-500' : 'bg-red-500'}`} />
             {status?.gatewayOk ? 'Gateway connected' : 'Gateway not answering'}
