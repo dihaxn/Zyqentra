@@ -1,18 +1,10 @@
 'use server';
 
-import { readFileSync } from 'node:fs';
 import { revalidatePath } from 'next/cache';
 import { requireSession } from '../../../lib/auth.mjs';
-import {
-  claimPost,
-  contentDir,
-  mediaPath,
-  parseApproval,
-  readPost,
-  summarizeResults,
-  writePost,
-} from '../../../lib/content.mjs';
+import { contentDir, parseApproval, readPost, writePost } from '../../../lib/content.mjs';
 import { createPublisher, publishSettings } from '../../../lib/publish.mjs';
+import { publishPost, schedulePost, scheduledPlatforms, unschedulePost } from '../../../lib/publish-run.mjs';
 
 function failure(error) {
   return { ok: false, message: error instanceof Error ? error.message : 'Something went wrong.' };
@@ -23,36 +15,50 @@ async function toJpeg(bytes) {
   return sharp(bytes).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
 }
 
+const publisher = () => createPublisher({ settings: publishSettings(), toJpeg });
+
+/** Approve a post: publish it now, or keep it for the chosen time. */
 export async function approveAndPublish(_previous, form) {
-  let claim;
   try {
     await requireSession();
     const dir = contentDir();
     const id = String(form.get('id') ?? '');
-    const current = readPost(dir, id);
-    const approval = parseApproval(current, form);
+    const approval = parseApproval(readPost(dir, id), form);
     if (approval.error) return { ok: false, message: approval.error };
-
-    claim = claimPost(dir, id);
-    const now = Date.now();
-    const post = { ...claim.post, captions: approval.captions, status: 'publishing', updatedAt: now, review: { decision: 'approved', at: now } };
-    writePost(dir, post);
-
-    const media = post.media ? { ...post.media, bytes: readFileSync(mediaPath(dir, post.media.file)) } : null;
-    const publisher = createPublisher({ settings: publishSettings(), toJpeg });
-    const results = { ...post.results, ...(await publisher.publish(post, approval.platforms, media)) };
-    const attempted = post.platforms.filter((platform) => results[platform]);
-    const status = summarizeResults(attempted, results);
-    writePost(dir, { ...post, results, status, updatedAt: Date.now() });
+    const result = approval.publishAt
+      ? schedulePost({ dir, id, platforms: approval.platforms, captions: approval.captions, publishAt: approval.publishAt })
+      : await publishPost({ dir, id, platforms: approval.platforms, captions: approval.captions, publisher: publisher() });
     revalidatePath('/content');
-    const failed = approval.platforms.filter((platform) => results[platform]?.status === 'failed');
-    return failed.length === 0
-      ? { ok: true, message: `Published on ${approval.platforms.join(', ')}.` }
-      : { ok: false, message: `Not published on ${failed.join(', ')}: ${failed.map((platform) => results[platform].error).join(' / ')}` };
+    return result;
   } catch (error) {
     return failure(error);
-  } finally {
-    claim?.release();
+  }
+}
+
+/** Publish a scheduled post right away instead of waiting for its time. */
+export async function publishNow(_previous, form) {
+  try {
+    await requireSession();
+    const dir = contentDir();
+    const id = String(form.get('id') ?? '');
+    const platforms = scheduledPlatforms(readPost(dir, id));
+    if (platforms.length === 0) return { ok: false, message: 'There is nothing left to publish for this post.' };
+    const result = await publishPost({ dir, id, platforms, publisher: publisher() });
+    revalidatePath('/content');
+    return result;
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function cancelSchedule(_previous, form) {
+  try {
+    await requireSession();
+    const result = unschedulePost({ dir: contentDir(), id: String(form.get('id') ?? '') });
+    revalidatePath('/content');
+    return result;
+  } catch (error) {
+    return failure(error);
   }
 }
 
@@ -66,7 +72,8 @@ export async function rejectPost(_previous, form) {
     }
     const note = String(form.get('note') ?? '').trim().slice(0, 1000);
     const now = Date.now();
-    writePost(dir, { ...post, status: 'rejected', updatedAt: now, review: { decision: 'rejected', at: now, ...(note ? { note } : {}) } });
+    const { publishAt: _publishAt, scheduled: _scheduled, ...rest } = post;
+    writePost(dir, { ...rest, status: 'rejected', updatedAt: now, review: { decision: 'rejected', at: now, ...(note ? { note } : {}) } });
     revalidatePath('/content');
     return { ok: true, message: note ? 'Rejected. The marketer will see your note.' : 'Rejected.' };
   } catch (error) {

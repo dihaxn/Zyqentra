@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { BUTTON, FIELD, Icon } from '../../ui';
-import { approveAndPublish, rejectPost } from './actions';
+import { approveAndPublish, cancelSchedule, publishNow, rejectPost } from './actions';
 
 const LABELS = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
 const LIMIT = 2200;
@@ -48,10 +48,52 @@ function CaptionField({ post, platform }) {
   );
 }
 
+/** A time for <input type="datetime-local"> in the viewer's own time zone. */
+function localInputValue(ms) {
+  const date = new Date(ms);
+  return new Date(ms - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Optional "publish at". Empty means now. The hidden field carries an exact ISO time. */
+function WhenField({ suggestedAt, value, onChange }) {
+  const parsed = value ? new Date(value) : null;
+  const iso = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : '';
+  return (
+    <div className="text-sm">
+      <label htmlFor="publish-when" className="mb-1.5 block font-medium">
+        When
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="publish-when"
+          type="datetime-local"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className={`${FIELD} max-w-64`}
+        />
+        <input type="hidden" name="publishAt" value={iso} />
+        {value ? (
+          <button type="button" onClick={() => onChange('')} className={BUTTON.ghost}>
+            Publish now instead
+          </button>
+        ) : (
+          suggestedAt && (
+            <button type="button" onClick={() => onChange(localInputValue(Math.max(suggestedAt, Date.now() + 10 * 60_000)))} className={BUTTON.ghost}>
+              Use the suggested time
+            </button>
+          )
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">Leave empty to publish as soon as you approve.</p>
+    </div>
+  );
+}
+
 export function ReviewForms({ post, readiness }) {
   const [state, action] = useActionState(approveAndPublish, null);
   const [rejectState, reject] = useActionState(rejectPost, null);
   const [rejecting, setRejecting] = useState(false);
+  const [when, setWhen] = useState('');
   const remaining = post.platforms.filter((platform) => post.results?.[platform]?.status !== 'published');
 
   return (
@@ -76,10 +118,11 @@ export function ReviewForms({ post, readiness }) {
             ))}
           </div>
         </fieldset>
+        <WhenField suggestedAt={post.suggestedAt} value={when} onChange={setWhen} />
         <div className="flex flex-wrap items-center gap-3">
-          <Submit pendingText="Publishing, videos take a few minutes…">
+          <Submit pendingText={when ? 'Scheduling…' : 'Publishing, videos take a few minutes…'}>
             <Icon name="check" className="size-4" />
-            Approve and publish
+            {when ? 'Approve and schedule' : 'Approve and publish'}
           </Submit>
           {!rejecting && (
             <button type="button" onClick={() => setRejecting(true)} className={BUTTON.ghost}>
@@ -108,6 +151,31 @@ export function ReviewForms({ post, readiness }) {
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+/** A post that is approved and waiting for its time. */
+export function ScheduledForms({ post }) {
+  const [nowState, now] = useActionState(publishNow, null);
+  const [cancelState, cancel] = useActionState(cancelSchedule, null);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <form action={now}>
+        <input type="hidden" name="id" value={post.id} />
+        <Submit pendingText="Publishing, videos take a few minutes…">
+          <Icon name="send" className="size-4" />
+          Publish now
+        </Submit>
+      </form>
+      <form action={cancel}>
+        <input type="hidden" name="id" value={post.id} />
+        <Submit kind="secondary" pendingText="Cancelling…">
+          Cancel schedule
+        </Submit>
+      </form>
+      <Message state={nowState} />
+      <Message state={cancelState} />
     </div>
   );
 }

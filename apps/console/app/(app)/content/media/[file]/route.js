@@ -19,7 +19,7 @@ export async function GET(request, { params }) {
     return new Response('Not found.', { status: 404 });
   }
   const headers = {
-    'Content-Type': MEDIA_TYPES[match[2]],
+    'Content-Type': MEDIA_TYPES[match[3]],
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',

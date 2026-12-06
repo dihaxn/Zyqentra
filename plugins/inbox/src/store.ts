@@ -31,6 +31,8 @@ export type Thread = {
   messages: ThreadMessage[];
   lastInboundAt: number;
   lastInboundId: string;
+  /** Set by the console when the owner marks the latest message as dealt with elsewhere. */
+  handledId?: string;
   updatedAt: number;
 };
 
@@ -66,7 +68,7 @@ export type ThreadState = "needs_draft" | "drafted" | "handoff" | "answered";
 
 export function threadState(thread: Thread, draft: Draft | null): ThreadState {
   const last = thread.messages[thread.messages.length - 1];
-  if (!last || last.dir === "out") return "answered";
+  if (!last || last.dir === "out" || thread.handledId === thread.lastInboundId) return "answered";
   if (draft && draft.replyTo === thread.lastInboundId) return draft.handoff ? "handoff" : "drafted";
   return "needs_draft";
 }
@@ -152,7 +154,9 @@ export function createInbox(options: { contentDir: string; now?: () => number })
       if (text.length > MAX_REPLY) throw new Error(`Keep replies under ${MAX_REPLY} characters; send the rest after the customer answers.`);
       if (!(INTENTS as readonly string[]).includes(params.intent)) throw new Error(`intent must be one of ${INTENTS.join(", ")}.`);
       const last = item.messages[item.messages.length - 1];
-      if (!last || last.dir === "out") throw new Error("The business already answered the latest message; there is nothing to reply to.");
+      if (!last || last.dir === "out" || item.handledId === item.lastInboundId) {
+        throw new Error("The business already answered the latest message; there is nothing to reply to.");
+      }
       const reason = cleanText(params.reason, 300);
       if (params.handoff && reason === "") throw new Error("Give the reason when you hand over to a person.");
       const draft: Draft = {

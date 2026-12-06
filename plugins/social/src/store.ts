@@ -4,6 +4,7 @@
 //
 //   <contentDir>/posts/<id>.json   post record (format version 1, see PostRecord)
 //   <contentDir>/media/<id>.<ext>  the image or video, copied from the agent's media output
+//   <contentDir>/media/<id>-<n>.<ext>  further carousel images (n = 2..10)
 import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +13,10 @@ export const PLATFORMS = ["facebook", "instagram", "tiktok"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const STATUSES = ["pending", "approved", "publishing", "published", "partial", "failed", "rejected"] as const;
 export type PostStatus = (typeof STATUSES)[number];
+
+export const FORMATS = ["post", "reel", "story"] as const;
+export type Format = (typeof FORMATS)[number];
+export const MAX_CAROUSEL = 10; // Instagram's limit for one carousel.
 
 export const MAX_CAPTION = 2200; // Instagram and TikTok caption limit; Facebook allows more.
 export const MAX_HASHTAGS = 30; // Instagram limit.
@@ -25,6 +30,8 @@ const MEDIA_TYPES: Record<string, { kind: "image" | "video"; mimeType: string }>
   ".mov": { kind: "video", mimeType: "video/quicktime" },
 };
 
+export type MediaRecord = { file: string; kind: "image" | "video"; mimeType: string; bytes: number };
+
 export type PlatformResult = { status: "published" | "failed"; id?: string; url?: string; error?: string; at: number };
 
 export type PostRecord = {
@@ -36,7 +43,11 @@ export type PostRecord = {
   platforms: Platform[];
   caption: string;
   captions: Partial<Record<Platform, string>>;
-  media: { file: string; kind: "image" | "video"; mimeType: string; bytes: number } | null;
+  media: MediaRecord | null;
+  /** Feed post (default), Reel (vertical video) or story (24 hours, no caption shown). */
+  format?: Format;
+  /** Carousel: the images after the first one. */
+  more?: MediaRecord[];
   title?: string;
   suggestedAt?: string;
   cardId?: string;
@@ -51,6 +62,8 @@ export type QueueInput = {
   caption: string;
   captions?: Partial<Record<string, string>>;
   mediaPath?: string;
+  mediaPaths?: string[];
+  format?: string;
   title?: string;
   suggestedAt?: string;
   cardId?: string;
@@ -153,12 +166,28 @@ export function createStore(options: StoreOptions) {
         if ((captions[platform as Platform] ?? caption) === "") throw new Error(`The ${platform} caption is empty.`);
       }
 
-      const media = input.mediaPath ? resolveMedia(input.mediaPath, options.mediaRoots) : null;
+      const format = (input.format ?? "post").trim().toLowerCase() as Format;
+      if (!(FORMATS as readonly string[]).includes(format)) throw new Error(`format must be one of ${FORMATS.join(", ")}.`);
+      const paths = input.mediaPaths?.length ? input.mediaPaths : input.mediaPath ? [input.mediaPath] : [];
+      if (input.mediaPath && input.mediaPaths?.length) throw new Error("Give mediaPath for one image or video, or mediaPaths for a carousel, not both.");
+      if (paths.length > MAX_CAROUSEL) throw new Error(`A carousel can have at most ${MAX_CAROUSEL} images.`);
+      const files = paths.map((file) => resolveMedia(file, options.mediaRoots));
+      const media = files[0] ?? null;
       if (!media && platforms.some((platform) => platform !== "facebook")) {
         throw new Error("Instagram and TikTok posts need an image or video (mediaPath).");
       }
       if (platforms.includes("tiktok") && media?.kind !== "video") {
         throw new Error("TikTok posts need a video. Queue images for facebook/instagram only.");
+      }
+      if (files.length > 1) {
+        if (format !== "post") throw new Error("A carousel is a feed post: use format post with mediaPaths.");
+        if (files.some((file) => file.kind !== "image")) throw new Error("Carousels take images only.");
+        if (platforms.includes("tiktok")) throw new Error("Carousels go to facebook and instagram only.");
+      }
+      if (format === "reel" && media?.kind !== "video") throw new Error("A reel needs a vertical video (mediaPath from video_generate).");
+      if (format === "story") {
+        if (!media) throw new Error("A story needs an image or video.");
+        if (platforms.includes("tiktok")) throw new Error("Stories go to facebook and instagram only.");
       }
       let suggestedAt: string | undefined;
       if (input.suggestedAt) {
@@ -171,12 +200,12 @@ export function createStore(options: StoreOptions) {
       const id = newPostId(created);
       mkdirSync(postsDir, { recursive: true });
       mkdirSync(mediaDir, { recursive: true });
-      let mediaRecord: PostRecord["media"] = null;
-      if (media) {
-        const file = `${id}${media.ext}`;
-        copyFileSync(media.real, path.join(mediaDir, file));
-        mediaRecord = { file, kind: media.kind, mimeType: media.mimeType, bytes: media.bytes };
-      }
+      const records: MediaRecord[] = files.map((file, index) => {
+        const name = `${id}${index === 0 ? "" : `-${index + 1}`}${file.ext}`;
+        copyFileSync(file.real, path.join(mediaDir, name));
+        return { file: name, kind: file.kind, mimeType: file.mimeType, bytes: file.bytes };
+      });
+      const mediaRecord: PostRecord["media"] = records[0] ?? null;
       const post: PostRecord = {
         v: 1,
         id,
@@ -187,6 +216,8 @@ export function createStore(options: StoreOptions) {
         caption,
         captions,
         media: mediaRecord,
+        ...(format !== "post" ? { format } : {}),
+        ...(records.length > 1 ? { more: records.slice(1) } : {}),
         ...(optionalText(input.title, "title", 150) ? { title: optionalText(input.title, "title", 150) } : {}),
         ...(suggestedAt ? { suggestedAt } : {}),
         ...(optionalText(input.cardId, "cardId", 100) ? { cardId: optionalText(input.cardId, "cardId", 100) } : {}),
@@ -198,7 +229,8 @@ export function createStore(options: StoreOptions) {
         id,
         status: post.status,
         platforms: post.platforms,
-        media: mediaRecord ? { kind: mediaRecord.kind, bytes: mediaRecord.bytes } : null,
+        format: records.length > 1 ? "carousel" : format,
+        media: mediaRecord ? { kind: mediaRecord.kind, bytes: mediaRecord.bytes, count: records.length } : null,
         next: "Queued for the owner's review in the console (Content page). It is NOT published until they approve it.",
       };
     },
@@ -227,6 +259,8 @@ export function createStore(options: StoreOptions) {
           title: post.title ?? null,
           caption: post.caption.slice(0, 280),
           media: post.media?.kind ?? null,
+          format: post.more?.length ? "carousel" : (post.format ?? "post"),
+          suggestedAt: post.suggestedAt ?? null,
           cardId: post.cardId ?? null,
           campaign: post.campaign ?? null,
           createdAt: new Date(post.createdAt).toISOString(),
