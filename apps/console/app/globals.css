@@ -1,5 +1,38 @@
 @import "tailwindcss";
 
+@theme {
+  /* Zyqentra Labs brand (assets/brand): ink, orange, white. */
+  --color-brand-ink: #080808;
+  --color-brand-orange: #ff5a00;
+  --color-brand-white: #ffffff;
+
+  /* Orange scale built around the brand orange (500). */
+  --color-orange-50: #fff4ed;
+  --color-orange-100: #ffe6d5;
+  --color-orange-200: #ffc9a8;
+  --color-orange-300: #ffa36f;
+  --color-orange-400: #ff7a33;
+  --color-orange-500: #ff5a00;
+  --color-orange-600: #e64f00;
+  --color-orange-700: #bf4100;
+  --color-orange-800: #983404;
+  --color-orange-900: #7a2c08;
+  --color-orange-950: #421302;
+
+  /* Neutral greys ending in the brand ink, replacing the warm stone tint. */
+  --color-stone-50: #fafafa;
+  --color-stone-100: #f4f4f4;
+  --color-stone-200: #e6e6e6;
+  --color-stone-300: #d4d4d4;
+  --color-stone-400: #a3a3a3;
+  --color-stone-500: #737373;
+  --color-stone-600: #525252;
+  --color-stone-700: #3a3a3a;
+  --color-stone-800: #232323;
+  --color-stone-900: #141414;
+  --color-stone-950: #080808;
+}
+
 @layer base {
   body {
     @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
