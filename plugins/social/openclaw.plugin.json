@@ -1,0 +1,32 @@
+{
+  "id": "zyqentra-social",
+  "name": "Zyqentra Social",
+  "description": "Queue Facebook, Instagram and TikTok posts for human approval, list the queue, and read post performance. Cannot publish.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "contentDir": {
+        "type": "string",
+        "description": "Folder shared with the console that holds the post queue."
+      },
+      "mediaRoots": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Folders agents may attach media from (the OpenClaw state folder)."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "zyqentra_social_queue_post",
+      "zyqentra_social_list_posts",
+      "zyqentra_social_insights"
+    ]
+  }
+}
