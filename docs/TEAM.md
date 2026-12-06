@@ -75,6 +75,8 @@ See `deploy/publishing.env.example` for every variable.
   for example `GEMINI_API_KEY` (Veo video + Imagen), `FAL_KEY`, `OPENAI_API_KEY` or
   `RUNWAYML_API_SECRET`.
 
+**Check the connections:** double-click `social-setup.cmd` to open the two files where tokens go, then `social-check.cmd` (or `npm run social:check`) to test each platform. It never prints a token. The agents read insights from `deploy/.env` (`ZYQENTRA_META_READ_TOKEN`, `META_PAGE_ID`, `META_IG_USER_ID`, `ZYQENTRA_TIKTOK_READ_TOKEN`); publishing uses `deploy/publishing.env`. `META_PAGE_ID` and `META_IG_USER_ID` are needed in both.
+
 ## Paid ads
 
 The strategist writes ad plans (objective, audience, budget in LKR, duration, metric) and the
