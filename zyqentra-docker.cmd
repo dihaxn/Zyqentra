@@ -35,6 +35,12 @@ if not exist deploy\.env (
   pause & exit /b 1
 )
 
+schtasks /query /tn "Zyqentra auto-deploy" >nul 2>&1
+if not errorlevel 1 (
+  echo Note: auto-deploy is ON, so within a few minutes this PC goes back to the newest version on GitHub.
+  echo To keep running the files in this folder instead, turn it off first with auto-deploy.cmd.
+)
+
 echo Building and starting (the first build downloads images and takes several minutes)...
 echo --- docker compose up --- >> "%LOG%"
 docker compose --progress plain -f deploy\docker-compose.yml up -d --build >> "%LOG%" 2>&1

@@ -23,6 +23,8 @@ OpenClaw's bundled **Workboard** plugin stores the cards; the console and the ag
 - **Docker** (recommended): install Docker Desktop, copy `.env.example` to `deploy\.env` and fill it in
   (and optionally `deploy\publishing.env.example` to `deploy\publishing.env`), then double-click
   `zyqentra-docker.cmd`. The console opens at http://localhost:3200.
+  To have the PC update itself after every push to `main`, double-click `auto-deploy.cmd` and choose 1
+  ([how it works](docs/DEPLOYMENT.md#auto-deploy-on-push-windows-pc)).
 - **Without Docker**: Node 24.22+, fill in `.env` and `apps\console\.env.local`, double-click `zyqentra-local.cmd`.
 
 ## Quick start (local)

@@ -66,6 +66,50 @@ waits more than 24 hours can no longer be answered through the API.
 
 Do not expose the console to the internet for the webhook: use the receiver in `deploy/supabase/`.
 
+## Auto-deploy on push (Windows PC)
+
+With auto-deploy on, the PC follows GitHub by itself: push to `main` (or merge a pull request),
+and a few minutes later the PC is running that version. Nothing has to be opened on GitHub and no
+token is needed, because the repository is public.
+
+Turn it on once: double-click `auto-deploy.cmd` in the Zyqentra folder, type `1`, press Enter.
+The same file turns it off (`2`), shows what is running (`3`) and updates right now (`4`).
+
+What happens after a push:
+
+1. GitHub runs the `verify` check (CI), about two minutes.
+2. Every five minutes a scheduled task on the PC asks GitHub for the newest commit on `main`. If the
+   running containers were built from an older commit and `verify` passed for the new one, it
+   downloads exactly that commit, adds `deploy\.env` and `deploy\publishing.env` from the Zyqentra
+   folder, and runs `docker compose up -d --build`.
+3. A Windows notification says which version is now running.
+
+So a push is live roughly 5 to 15 minutes later, depending on how much has to be rebuilt.
+
+Good to know:
+
+- A commit whose `verify` check failed is never deployed. If Docker cannot build a version, the
+  previous one keeps running; after three failed tries that version is left alone until the next push.
+- It only works while the PC is on, you are signed in to Windows and Docker Desktop is running. It
+  catches up at the next check after that.
+- It builds from its own clean copy of the code in `%LOCALAPPDATA%\Zyqentra\auto-deploy`, not from
+  the Zyqentra folder, so half-finished local edits never reach the running app. The Zyqentra folder
+  is not touched: pull in GitHub Desktop when you want the files there up to date.
+- While it is on, GitHub decides what runs. A hand build with `zyqentra-docker.cmd` is replaced by
+  the newest `main` at the next check. To run local files for a while, turn auto-deploy off first.
+- After editing `deploy\.env` or `deploy\publishing.env`, choose `4` (Update now) to apply it.
+- The log is `%LOCALAPPDATA%\Zyqentra\auto-deploy\auto-deploy.log`; option `3` shows its last lines.
+- After changing `scripts/auto-deploy.ps1` itself, turn auto-deploy on again (`1`): the scheduled
+  task runs a copy taken at that moment, so new code from GitHub never changes what runs outside Docker.
+
+How it knows what is running: `deploy/docker-compose.yml` labels both containers with
+`zyqentra.commit` (the commit they were built from, or `local` for a hand build).
+
+On an always-on Linux server the same idea is a five-minute cron job or systemd timer around
+`git pull && docker compose -f deploy/docker-compose.yml up -d --build`. A GitHub Actions
+self-hosted runner is not used on purpose: GitHub advises against them on public repositories,
+because a pull request from a stranger could then run code on the machine.
+
 ## Upgrades
 
 1. Bump the version in `package.json` (`openclaw`), `apps/console/package.json` (`@openclaw/*`) and
