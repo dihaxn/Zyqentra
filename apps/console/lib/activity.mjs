@@ -91,7 +91,7 @@ function clip(text, max) {
  */
 export function describeSession(items, kind) {
   const list = items ?? [];
-  const asks = list.filter((item) => item.kind === 'user');
+  const asks = list.filter((item) => item.kind === 'user' || item.kind === 'handoff');
   const ask = kind === 'handoff' ? asks[0] : asks.at(-1);
   const after = ask ? list.slice(list.indexOf(ask) + 1) : list;
   const reply = after.filter((item) => item.kind === 'agent').at(-1) ?? null;
@@ -99,6 +99,8 @@ export function describeSession(items, kind) {
   const error = lastError && (!reply || after.indexOf(lastError) > after.indexOf(reply)) ? lastError : null;
   return {
     task: ask ? clip(ask.text, 400) : null,
+    // Set when the task came from another agent (a hand-off into this agent's chat).
+    taskFrom: ask?.kind === 'handoff' ? (teamMember(ask.from)?.name ?? 'another agent') : null,
     steps: after.filter((item) => item.kind === 'activity').slice(-3).map((item) => clip(item.text, 160)),
     reply: reply ? clip(reply.text, 600) : null,
     error: error ? clip(error.text, 300) : null,

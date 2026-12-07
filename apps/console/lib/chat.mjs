@@ -18,13 +18,28 @@ function toolNames(content) {
     .map((name) => name.replace(/^openclaw:[^:]+:/, ''));
 }
 
-/** @returns {{ id: string, kind: 'user'|'agent'|'activity'|'error', text: string, at: number|null }[]} */
+/** The agent that sent a message from another session (a hand-off), or null. */
+function handoffSender(message) {
+  if (message?.provenance?.kind !== 'inter_session') return null;
+  const key = message.senderSession?.sessionKey ?? message.provenance.sourceSessionKey;
+  const match = /^agent:([a-z]+):/.exec(typeof key === 'string' ? key : '');
+  return match ? match[1] : 'another agent';
+}
+
+/**
+ * @returns {{ id: string, kind: 'user'|'handoff'|'agent'|'activity'|'error', text: string, at: number|null, from?: string }[]}
+ * A `handoff` is work another agent sent into this chat; `from` is that agent's id.
+ */
 export function chatItems(messages) {
   const items = [];
   for (const [index, message] of (messages ?? []).entries()) {
     const id = message?.__openclaw?.id ?? `${index}`;
     const at = Number.isFinite(message?.timestamp) ? message.timestamp : null;
-    if (message?.role === 'user') {
+    const from = handoffSender(message);
+    if (from) {
+      const text = partsText(message.content).trim();
+      if (text) items.push({ id, kind: 'handoff', text, at, from });
+    } else if (message?.role === 'user') {
       const text = partsText(message.content).trim();
       if (text) items.push({ id, kind: 'user', text, at });
     } else if (message?.role === 'assistant') {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { teamMember } from '../../../lib/team.mjs';
 import { Avatar, Icon } from '../../ui';
 import { refreshChat, sendChat } from './actions';
 
@@ -17,6 +18,17 @@ function Message({ item, agent }) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100">
         <p className="break-words">{item.text}</p>
+      </div>
+    );
+  }
+  if (item.kind === 'handoff') {
+    const sender = teamMember(item.from);
+    return (
+      <div className="mx-auto w-full max-w-xl rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-sm dark:border-stone-800 dark:bg-stone-900">
+        <p className="mb-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+          Task from {sender?.name ?? 'another agent'}, {timeOf(item.at)}
+        </p>
+        <p className="whitespace-pre-wrap break-words text-stone-800 dark:text-stone-200">{item.text}</p>
       </div>
     );
   }

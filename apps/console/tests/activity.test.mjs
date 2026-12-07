@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activitySession, busyAgents, describeSession, groupActivity, sessionAgent, sessionOrigin, sessionState } from '../lib/activity.mjs';
+import { chatItems } from '../lib/chat.mjs';
 import { assertAllowedMethod } from '../lib/gateway-methods.mjs';
 
 const leadChat = { key: 'agent:lead:main', agentId: 'lead', isMain: true, createdVia: 'operator', status: 'done', lastActivityAt: 2000 };
@@ -75,7 +76,32 @@ test('a session’s task, latest steps, reply and a failure after it', () => {
   assert.equal(chat.task, 'Now list PRs');
   assert.equal(chat.reply, null);
   assert.equal(describeSession([{ kind: 'agent', text: 'x'.repeat(2000) }], 'chat').reply.length, 600);
-  assert.deepEqual(describeSession(undefined, 'chat'), { task: null, steps: [], reply: null, error: null });
+  assert.deepEqual(describeSession(undefined, 'chat'), { task: null, taskFrom: null, steps: [], reply: null, error: null });
+});
+
+test('work the Lead sends into a chat is a hand-off, not the agent’s own reply', () => {
+  const items = chatItems([
+    { role: 'user', content: 'Diagnostic only', timestamp: 1 },
+    {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Check GitHub access, change nothing.' }],
+      timestamp: 2,
+      provenance: { kind: 'inter_session', sourceSessionKey: 'agent:lead:main', sourceTool: 'sessions_send' },
+      senderSession: { sessionKey: 'agent:lead:main', agentId: 'lead' },
+    },
+    { role: 'assistant', content: [{ type: 'text', text: 'Done: 3 open issues.' }], timestamp: 3 },
+  ]);
+  assert.deepEqual(
+    items.map((item) => [item.kind, item.from ?? null]),
+    [['user', null], ['handoff', 'lead'], ['agent', null]],
+  );
+  const detail = describeSession(items, 'chat');
+  assert.equal(detail.task, 'Check GitHub access, change nothing.');
+  assert.equal(detail.taskFrom, 'Lead');
+  assert.equal(detail.reply, 'Done: 3 open issues.');
+  const unknown = chatItems([{ role: 'assistant', content: 'x', provenance: { kind: 'inter_session' } }]);
+  assert.equal(unknown[0].from, 'another agent');
+  assert.equal(describeSession(unknown, 'chat').taskFrom, 'another agent');
 });
 
 test('the console may list sessions but still not change them', () => {

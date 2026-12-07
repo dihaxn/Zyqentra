@@ -28,7 +28,9 @@ function Session({ session, now }) {
       </div>
       {detail?.task && (
         <p className="text-sm text-stone-800 dark:text-stone-200">
-          <span className="font-medium">{session.origin.kind === 'handoff' ? 'Task: ' : 'Asked: '}</span>
+          <span className="font-medium">
+            {detail.taskFrom ? `From ${detail.taskFrom}: ` : session.origin.kind === 'handoff' ? 'Task: ' : 'Asked: '}
+          </span>
           <span className="break-words">{detail.task}</span>
         </p>
       )}
