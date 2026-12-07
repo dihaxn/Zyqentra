@@ -17,7 +17,9 @@ Settings > Business tools. Every text below can be pasted as is.
 
 ## Catalog (Business tools > Catalog > Add new item)
 
-Photos are optional for items, but one image each helps. Leave the price empty if the app allows
+Use the pictures in `assets/whatsapp/catalog/` (same file names as the items). Each one shows a
+real project of ours in a laptop and phone frame; rebuild them from the live sites with
+`node scripts/make-catalog-photos.mjs`. Leave the price empty if the app allows
 it (the company rule is not to quote prices); put "Ask for a quote" in the description instead.
 
 | Item name | Description |
