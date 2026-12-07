@@ -13,6 +13,8 @@ export const ALLOWED_METHODS = new Set([
   'agents.list',
   'chat.history',
   'chat.send',
+  // Activity page: every session an agent is working in (read-only).
+  'sessions.list',
 ]);
 
 export function assertAllowedMethod(method) {

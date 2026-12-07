@@ -5,7 +5,8 @@ import { listProposals } from '../../lib/ads.mjs';
 import { contentDir, listPosts } from '../../lib/content.mjs';
 import { waitingCount } from '../../lib/inbox.mjs';
 import { callGateway } from '../../lib/gateway.mjs';
-import { TEAM, mainSessionKey } from '../../lib/team.mjs';
+import { loadBusy } from '../../lib/team-data.mjs';
+import { TEAM } from '../../lib/team.mjs';
 
 function count(read) {
   try {
@@ -28,16 +29,8 @@ export async function shellStatus() {
   } catch {
     return { gatewayOk: false, busy: {}, pending, ads, inbox };
   }
-  const busy = {};
-  await Promise.all(
-    TEAM.map(async (agent) => {
-      try {
-        const history = await callGateway('chat.history', { sessionKey: mainSessionKey(agent.id), agentId: agent.id, limit: 1 });
-        busy[agent.id] = Boolean(history.sessionInfo?.hasActiveRun);
-      } catch {
-        busy[agent.id] = false;
-      }
-    }),
-  );
-  return { gatewayOk: true, busy, pending, ads, inbox };
+  // Busy in any session: its own chat, a task handed to it, a scheduled run or a conversation.
+  const busy = await loadBusy().catch(() => ({}));
+  const working = TEAM.filter((agent) => busy[agent.id]).length;
+  return { gatewayOk: true, busy, working, pending, ads, inbox };
 }

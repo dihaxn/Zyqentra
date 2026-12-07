@@ -1,12 +1,13 @@
 # The AI team
 
 Eight OpenClaw agents share one Workboard and one content folder. You talk to them in the console
-(**Chat**), see what each is doing (**Team**), track work (**Board**), approve posts (**Content**),
+(**Chat**), watch what each is working on right now, including tasks the Lead handed out
+(**Activity**), see who does what (**Team**), track work (**Board**), approve posts (**Content**),
 approve ad spend (**Ads**) and answer customers (**Inbox**).
 
 | Agent | Role | Tools on top of the minimal profile |
 | --- | --- | --- |
-| 🧭 `lead` | Project manager, your main contact. Plans, assigns, follows up, daily report. | Workboard, memory (read and save), delegate to the others (`sessions_spawn`), read the content queue |
+| 🧭 `lead` | Project manager, your main contact. Plans, assigns, follows up, daily report. | Workboard, memory (read and save), delegate to the others (`sessions_send`, so each task runs with that agent's own tools), read the content queue |
 | 📈 `strategist` | Marketing decisions: research, content calendar, briefs for SEO and Ads, reads results. | Web search/fetch, social, ad and search results (read-only), content queue (read) |
 | 🎬 `marketer` | Posts, Reels, stories, carousels and ad creatives; queues them for approval. | `image_generate`, `video_generate`, `view_image`, content queue |
 | 🔎 `seo` | Site audits, search results, keyword plans, exact page text and blog drafts as cards. | Web search/fetch, `zyqentra-seo` (audit, Search Console, PageSpeed; allowlisted sites, read-only) |

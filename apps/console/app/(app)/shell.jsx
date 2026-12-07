@@ -10,6 +10,7 @@ import { shellStatus } from './shell-actions';
 
 const NAV = [
   { href: '/', label: 'Board', icon: 'board', match: (path) => path === '/' },
+  { href: '/activity', label: 'Activity', icon: 'activity', count: 'working', match: (path) => path.startsWith('/activity') },
   { href: '/team', label: 'Team', icon: 'team', match: (path) => path.startsWith('/team') },
   { href: '/chat/lead', label: 'Chat', icon: 'chat', match: (path) => path.startsWith('/chat') },
   { href: '/content', label: 'Content', icon: 'content', count: 'pending', match: (path) => path.startsWith('/content') },
