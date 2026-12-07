@@ -7,14 +7,67 @@
 //
 // It can do nothing else: it holds no messaging token and cannot send, read or list anything.
 //
+// Settings come from the function's secrets (META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN) or, when
+// those are not set, from the locked meta_webhook_settings table that whatsapp-inbox.cmd fills.
+//
 // Deploy (see docs/MARKETING-SETUP.md):
 //   supabase functions deploy meta-webhook --no-verify-jwt
-//   supabase secrets set META_APP_SECRET=... META_WEBHOOK_VERIFY_TOKEN=...
 const TABLE = Deno.env.get("ZYQENTRA_INBOX_EVENTS_TABLE") ?? "meta_webhook_events";
+const SETTINGS_TABLE = "meta_webhook_settings";
+const SETTINGS_TTL_MS = 60_000;
 const MAX_BODY = 1024 * 1024;
 const OBJECTS = new Set(["page", "instagram", "whatsapp_business_account"]);
 
+type Settings = { appSecret: string | null; verifyToken: string | null; whatsappPhoneNumberId: string | null };
+
 const text = (body: string, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/plain" } });
+
+function serviceKey(): string | null {
+  // New projects: SUPABASE_SECRET_KEYS = {"default":"sb_secret_..."}. Older ones: the service_role JWT.
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    if (typeof keys?.default === "string" && keys.default) return keys.default;
+  } catch {
+    // fall through to the legacy key
+  }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? null;
+}
+
+function restHeaders(key: string): Record<string, string> {
+  // sb_secret_ keys are not JWTs: send them on apikey only.
+  return key.startsWith("sb_") ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
+}
+
+let cached: { at: number; settings: Settings } | null = null;
+
+async function loadSettings(supabaseUrl: string | undefined, key: string | null): Promise<Settings> {
+  const fromEnv: Settings = {
+    appSecret: Deno.env.get("META_APP_SECRET") || null,
+    verifyToken: Deno.env.get("META_WEBHOOK_VERIFY_TOKEN") || null,
+    whatsappPhoneNumberId: Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") || null,
+  };
+  if ((fromEnv.appSecret && fromEnv.verifyToken) || !supabaseUrl || !key) return fromEnv;
+  if (cached && Date.now() - cached.at < SETTINGS_TTL_MS) return cached.settings;
+
+  let row: Record<string, unknown> = {};
+  try {
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/${SETTINGS_TABLE}?select=app_secret,verify_token,whatsapp_phone_number_id&id=eq.1`,
+      { headers: restHeaders(key) },
+    );
+    if (response.ok) row = (await response.json())?.[0] ?? {};
+  } catch {
+    // treated as not configured
+  }
+  const settings: Settings = {
+    appSecret: fromEnv.appSecret ?? (typeof row.app_secret === "string" && row.app_secret ? row.app_secret : null),
+    verifyToken: fromEnv.verifyToken ?? (typeof row.verify_token === "string" && row.verify_token ? row.verify_token : null),
+    whatsappPhoneNumberId: fromEnv.whatsappPhoneNumberId ??
+      (typeof row.whatsapp_phone_number_id === "string" && row.whatsapp_phone_number_id ? row.whatsapp_phone_number_id : null),
+  };
+  cached = { at: Date.now(), settings };
+  return settings;
+}
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
@@ -32,37 +85,56 @@ async function signedByMeta(raw: string, header: string | null, secret: string):
   return sameBytes(encoder.encode(expected), encoder.encode(header.slice(7)));
 }
 
-Deno.serve(async (request) => {
-  const secret = Deno.env.get("META_APP_SECRET");
-  const verifyToken = Deno.env.get("META_WEBHOOK_VERIFY_TOKEN");
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+// Keep only WhatsApp changes for our own number, so another number on the same Meta app (or a
+// misrouted webhook) never reaches the Inbox agent. Changes without a number id are kept.
+// deno-lint-ignore no-explicit-any
+function onlyOurNumber(body: any, phoneNumberId: string): boolean {
+  if (body.object !== "whatsapp_business_account" || !Array.isArray(body.entry)) return true;
+  for (const entry of body.entry) {
+    if (!Array.isArray(entry?.changes)) continue;
+    entry.changes = entry.changes.filter((change: { value?: { metadata?: { phone_number_id?: unknown } } }) => {
+      const id = change?.value?.metadata?.phone_number_id;
+      return id === undefined || String(id) === phoneNumberId;
+    });
+  }
+  body.entry = body.entry.filter((entry: { changes?: unknown[] }) => !Array.isArray(entry?.changes) || entry.changes.length > 0);
+  return body.entry.length > 0;
+}
 
-  // Meta's one-time check when you save the callback URL in the app dashboard.
+Deno.serve(async (request) => {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const key = serviceKey();
+  const settings = await loadSettings(supabaseUrl, key);
+
   if (request.method === "GET") {
     const params = new URL(request.url).searchParams;
-    const ok = verifyToken && params.get("hub.mode") === "subscribe" && params.get("hub.verify_token") === verifyToken;
+    // A plain visit says whether the receiver is set up, and nothing more.
+    if (!params.has("hub.mode")) return text(settings.appSecret && settings.verifyToken && key ? "ready" : "not configured");
+    // Meta's one-time check when a callback URL is saved.
+    const ok = settings.verifyToken && params.get("hub.mode") === "subscribe" && params.get("hub.verify_token") === settings.verifyToken;
     return ok ? text(params.get("hub.challenge") ?? "") : text("Forbidden", 403);
   }
   if (request.method !== "POST") return text("Method not allowed", 405);
-  if (!secret || !supabaseUrl || !serviceKey) return text("Webhook is not configured.", 503);
+  if (!settings.appSecret || !supabaseUrl || !key) return text("Webhook is not configured.", 503);
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return text("Too large.", 413);
 
   const raw = await request.text();
   if (raw.length > MAX_BODY) return text("Too large.", 413);
-  if (!(await signedByMeta(raw, request.headers.get("x-hub-signature-256"), secret))) return text("Bad signature.", 401);
+  if (!(await signedByMeta(raw, request.headers.get("x-hub-signature-256"), settings.appSecret))) return text("Bad signature.", 401);
 
-  let body: { object?: unknown };
+  // deno-lint-ignore no-explicit-any
+  let body: any;
   try {
     body = JSON.parse(raw);
   } catch {
     return text("EVENT_RECEIVED"); // signed but unreadable: do not make Meta retry it for hours
   }
   if (typeof body?.object !== "string" || !OBJECTS.has(body.object)) return text("EVENT_RECEIVED");
+  if (settings.whatsappPhoneNumberId && !onlyOurNumber(body, settings.whatsappPhoneNumberId)) return text("EVENT_RECEIVED");
 
   const stored = await fetch(`${supabaseUrl}/rest/v1/${encodeURIComponent(TABLE)}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json", Prefer: "return=minimal" },
+    headers: { ...restHeaders(key), "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ body }),
   });
   // A 5xx makes Meta deliver the event again later, so nothing is lost if the table is briefly unavailable.

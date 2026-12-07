@@ -16,3 +16,18 @@ revoke all on table public.meta_webhook_events from anon, authenticated;
 
 comment on table public.meta_webhook_events is
   'Customer messages waiting for the Zyqentra console to fetch them. Rows are deleted after pickup.';
+
+-- Receiver settings, for when the function's own secrets are not set. whatsapp-inbox.cmd writes
+-- the one row (id 1) with the service key; the function reads it the same way. Locked like above.
+create table if not exists public.meta_webhook_settings (
+  id smallint primary key default 1 check (id = 1),
+  app_secret text,
+  verify_token text,
+  whatsapp_phone_number_id text,
+  updated_at timestamptz not null default now()
+);
+alter table public.meta_webhook_settings enable row level security;
+revoke all on table public.meta_webhook_settings from anon, authenticated;
+
+comment on table public.meta_webhook_settings is
+  'Meta app secret and webhook verify token for the meta-webhook Edge Function. Service role only.';

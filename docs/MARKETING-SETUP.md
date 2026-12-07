@@ -133,8 +133,10 @@ In your Supabase project:
 1. Run `deploy/supabase/meta-webhook-events.sql` in the SQL editor.
 2. Deploy `deploy/supabase/functions/meta-webhook` as an Edge Function named `meta-webhook`
    with JWT verification **off** (Meta signs requests its own way; the function checks that).
-3. Set the function's secrets: `META_APP_SECRET` (Meta app, App settings, Basic) and
-   `META_WEBHOOK_VERIFY_TOKEN` (any long random string).
+3. Give it the Meta app secret and verify token. Either set them as the function's secrets
+   (`META_APP_SECRET` from Meta app, App settings, Basic; `META_WEBHOOK_VERIFY_TOKEN`, any long
+   random string), or let `whatsapp-inbox.cmd` store them in the locked `meta_webhook_settings`
+   table (see 7d). Opening the callback URL in a browser shows `ready` once it is set up.
 
 Console settings:
 
@@ -174,6 +176,13 @@ WhatsApp app:
 
 Then, in the Meta app, WhatsApp, API setup: register the number, add a payment method, subscribe
 the WhatsApp Business Account to `messages` (and `smb_message_echoes` with coexistence).
+
+The quick way, once `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and the Supabase values
+are in `deploy/publishing.env`: copy the App secret (Meta app, App settings, Basic, Show), then
+double-click `whatsapp-inbox.cmd`. It saves the secret, sets up the receiver, makes the app listen
+for `messages` and `smb_message_echoes`, subscribes the business account and restarts the console.
+`whatsapp-inbox.cmd --mode assisted` also turns on automatic safe replies; `--check` only reports.
+The receiver drops WhatsApp messages for any other number on the same Meta app.
 
 Console settings:
 
