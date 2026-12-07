@@ -4,6 +4,7 @@
 //          send drafts that pass the safety checks
 //   posts  publish posts the owner approved for a later time
 //   ads    save fresh results, mark campaigns past their end date as ended
+//   work   start the agents' assigned Workboard cards (work-run.mjs; ZYQENTRA_AUTO_WORK=off stops it)
 // Started once per server process from instrumentation.js. Set ZYQENTRA_WORKER=off to disable.
 import { randomUUID } from 'node:crypto';
 import { adLimits, writeLimits } from './ads.mjs';
@@ -13,9 +14,11 @@ import { contentDir } from './content.mjs';
 import { CHANNEL_LABELS, createSender, inboxSettings } from './inbox.mjs';
 import { processInbox } from './inbox-run.mjs';
 import { publishDuePosts } from './publish-run.mjs';
+import { autoWorkEnabled, startTeamWork } from './work-run.mjs';
 
 export const TICK_MS = 30_000;
 const ADS_EVERY_MS = 30 * 60_000;
+const WORK_EVERY_MS = 2 * 60_000;
 
 /** Ask the Inbox agent to draft a reply. Customer text is never put in this message. */
 export function inboxNotifier(callGateway) {
@@ -38,6 +41,7 @@ export function inboxNotifier(callGateway) {
 export function createWorker({ env = process.env, callGateway, fetchImpl = fetch, toJpeg, now = Date.now, log = console } = {}) {
   let running = false;
   let lastAds = 0;
+  let lastWork = 0;
 
   async function tick() {
     if (running) return null;
@@ -65,7 +69,18 @@ export function createWorker({ env = process.env, callGateway, fetchImpl = fetch
         const ads = adsSettings(env);
         report.ads = await refreshCampaigns({ dir, api: ads ? createAdsApi({ settings: ads, fetchImpl, toJpeg }) : null, now });
       }
-      for (const problem of [...(report.inbox?.errors ?? []), ...(report.posts?.errors ?? [])]) log.error(`[zyqentra worker] ${problem}`);
+      if (callGateway && autoWorkEnabled(env) && now() - lastWork >= WORK_EVERY_MS) {
+        lastWork = now();
+        try {
+          report.work = await startTeamWork({ callGateway });
+          if (report.work.started.length > 0) log.info?.(`[zyqentra worker] started: ${report.work.started.join('; ')}`);
+        } catch (error) {
+          log.error(`[zyqentra worker] cards: ${error instanceof Error ? error.message : error}`);
+        }
+      }
+      for (const problem of [...(report.inbox?.errors ?? []), ...(report.posts?.errors ?? []), ...(report.work?.errors ?? [])]) {
+        log.error(`[zyqentra worker] ${problem}`);
+      }
     } catch (error) {
       log.error(`[zyqentra worker] ${error instanceof Error ? error.message : error}`);
     } finally {

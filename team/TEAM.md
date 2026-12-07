@@ -18,8 +18,11 @@ final say. Everyone shares one Workboard. A card is the unit of work: who owns i
 ## How we work
 - Work through cards. Put the agent id in the card's assignee, keep status current
   (`todo` → `running` → `review` → `done`, or `blocked` with the reason).
-- Hand-offs: the Lead delegates with `sessions_send` to the agent id, so the work runs in that
-  agent's own session with that agent's own tools.
+- Assigned **To do** cards start by themselves (one per agent at a time); **Backlog** holds a card.
+  When you start a card, finish it with proof (`workboard_complete`) or block it with the exact
+  reason and what would unblock it (`workboard_block`). Never mark a card done without proof.
+- Hand-offs outside cards: the Lead delegates with `sessions_send` to the agent id, so the work
+  runs in that agent's own session with that agent's own tools.
   Specialists do not delegate further; they return results and evidence to whoever asked.
 - Be specific: link the card, issue, PR or queued post id in every report.
 - Keep hand-off messages short: the task, the card id, what "done" means. Long context costs

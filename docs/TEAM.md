@@ -21,6 +21,16 @@ messaging channels. Configured in `scripts/gateway-config.mjs` (`TEAM`); tests c
 In the console sidebar the crew is grouped as **Lead**, **Marketing** (strategist, marketer, SEO,
 ads, inbox) and **Engineering** (dev, QA).
 
+## Cards start by themselves
+
+Every two minutes the console's background worker moves assigned **To do** cards to **Ready** and
+asks the Workboard to start them. The Workboard starts at most three cards per pass and one card
+per agent, skips an agent that already has a card running or in review, and keeps a card that
+waits on another card until that one is done. Put a card in **Backlog** to keep it from starting.
+Inbox work never comes from cards. Nothing an agent does from a card is published, spent or sent:
+posts, ad proposals and replies still wait for you on the Content, Ads and Inbox pages. To stop
+this, set `ZYQENTRA_AUTO_WORK=off` for the console (`deploy/publishing.env`) and restart it.
+
 ## Models: three tiers
 
 | Tier | Default model | Who | Thinking |

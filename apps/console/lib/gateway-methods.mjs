@@ -9,6 +9,8 @@ export const ALLOWED_METHODS = new Set([
   'workboard.cards.create',
   'workboard.cards.move',
   'workboard.cards.dispatch',
+  // The background worker moves assigned To do cards to Ready; dependencies still hold them.
+  'workboard.cards.promote',
   // Team page and chat with the team's agents.
   'agents.list',
   'chat.history',
