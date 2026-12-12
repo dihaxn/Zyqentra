@@ -1,6 +1,7 @@
 -- ZyoraERP leads from WhatsApp, filled by the meta-webhook Edge Function's lead questions
 -- (deploy/supabase/functions/meta-webhook/lead-flow.ts). One row per customer number.
--- Run this once in the Supabase SQL editor, after meta-webhook-events.sql.
+-- Run this in the Supabase SQL editor, after meta-webhook-events.sql. It is safe to run again,
+-- which is how an existing table gets columns added later (such as lang).
 
 create table if not exists public.whatsapp_leads (
   id bigint generated always as identity primary key,
@@ -27,6 +28,13 @@ create table if not exists public.whatsapp_leads (
   last_message_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Language of the chat: si = Singlish (default), ta = Tamil. Safe to run again on an existing table.
+alter table public.whatsapp_leads add column if not exists lang text not null default 'si';
+do $$ begin
+  alter table public.whatsapp_leads add constraint whatsapp_leads_lang_check check (lang in ('si', 'ta'));
+exception when duplicate_object then null;
+end $$;
+
 create index if not exists whatsapp_leads_status_idx on public.whatsapp_leads (status, last_message_at desc);
 
 -- Locked like the other tables: only the service role (the Edge Function and the console) can use it.

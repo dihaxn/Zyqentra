@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   TRIAL_LINK,
+  firstLang,
   firstTurn,
+  question,
   leadSource,
   nextTurn,
   readIncoming,
@@ -137,11 +139,12 @@ test('builds Cloud API payloads within WhatsApp limits', () => {
   assert.ok(rows.every((row) => row.title.length <= 24));
 });
 
-test('every question stays within WhatsApp button and list limits', async () => {
-  const { question } = await import('../deploy/supabase/functions/meta-webhook/lead-flow.ts');
+test('every question stays within WhatsApp button and list limits, in both languages', () => {
+  for (const lang of ['si', 'ta'])
   for (const step of ['shop_type', 'shop_name', 'outlets', 'billing_users', 'city', 'need', 'next_step', 'demo_slot']) {
-    const q = question(step);
+    const q = question(step, lang);
     assert.ok(q, step);
+    assert.ok(q.body.length <= 1024, step);
     if (q.type === 'buttons') {
       assert.ok(q.buttons.length <= 3, step);
       assert.ok(q.buttons.every((button) => button.title.length <= 20), step);
@@ -162,4 +165,118 @@ test('reads text, button, list and other message types', () => {
   const list = readIncoming({ id: 'w3', type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: 'type_grocery', title: 'Grocery' } } });
   assert.equal(list.choiceId, 'type_grocery');
   assert.equal(readIncoming({ id: 'w4', type: 'image', image: {} }).kind, 'other');
+});
+
+// ---- Tamil ------------------------------------------------------------------------------------
+
+const TAMIL = /[\u0B80-\u0BFF]/;
+const playFrom = (lead, ...inputs) => {
+  const turns = [];
+  for (const input of inputs) {
+    const turn = nextTurn(lead, input);
+    turns.push(turn);
+    lead = { ...lead, ...turn.patch };
+  }
+  return { lead, turns };
+};
+
+test('a Singlish chat stays Singlish and the intro says how to switch to Tamil', () => {
+  const turn = firstTurn(text('Hi'));
+  assert.equal(turn.patch.lang, undefined); // column default si, so older tables keep working
+  assert.match(turn.send[0].body, /Ayubowan/);
+  assert.match(turn.send[0].body, /தமிழ்/);
+  assert.equal(turn.send[1].rows[0].title, 'Grocery / sillara');
+});
+
+test('a first message in Tamil script or romanised Tamil starts in Tamil', () => {
+  for (const body of ['வணக்கம், விலை என்ன?', 'Vanakkam, ZyoraERP pathi sollunga', 'tamil']) {
+    const turn = firstTurn(text(body));
+    assert.equal(turn.patch.lang, 'ta', body);
+    assert.match(turn.send[0].body, /வணக்கம்/);
+    assert.ok(TAMIL.test(turn.send[1].body));
+    assert.equal(turn.send[1].rows[0].title, 'மளிகைக் கடை');
+  }
+  assert.equal(firstLang('Hi! ZyoraERP dina 30k free trial eka gana visthara denna puluwanda?'), 'si');
+  assert.equal(firstLang('ආයුබෝවන්'), 'si');
+});
+
+test('a full Tamil chat with typed Tamil answers saves the same values as a Singlish one', () => {
+  const { lead, turns } = play(
+    text('வணக்கம்'),
+    text('மளிகை'),
+    text('ராஜா ஸ்டோர்ஸ்'),
+    text('ஒரு கடை'),
+    text('இரண்டு பேர்'),
+    text('யாழ்ப்பாணம்'),
+    text('ஸ்டாக்'),
+    text('ட்ரயல் லிங்க் வேண்டும்'),
+  );
+  assert.equal(lead.lang, 'ta');
+  assert.equal(lead.step, 'done');
+  assert.equal(lead.status, 'qualified');
+  assert.equal(lead.shop_type, 'Grocery / sillara');
+  assert.equal(lead.shop_name, 'ராஜா ஸ்டோர்ஸ்');
+  assert.equal(lead.outlets, '1');
+  assert.equal(lead.billing_users, '2-3');
+  assert.equal(lead.need, 'Stock / badu ganan');
+  assert.ok(turns.every((turn) => turn.handled));
+  for (const turn of turns) for (const message of turn.send) assert.ok(TAMIL.test(message.body), message.body);
+  assert.ok(turns.at(-1).send[0].body.includes(TRIAL_LINK));
+});
+
+test('a Tamil demo booking shows the Tamil time and saves the Singlish one', () => {
+  const start = { wa_id: '9477', step: 'next_step', status: 'new', lang: 'ta', unclear_count: 0 };
+  const { lead, turns } = playFrom(start, choice('next_demo'), choice('slot_tmrw_am', 'நாளை காலை 9-12'));
+  assert.equal(turns[0].send[0].rows[1].title, 'நாளை காலை 9-12');
+  assert.equal(lead.status, 'demo_booked');
+  assert.equal(lead.demo_slot, 'Heta udee 9-12');
+  assert.match(turns[1].send[0].body, /நாளை காலை 9-12/);
+});
+
+test('"Tamil" or "Sinhala" on its own switches language and repeats the same question', () => {
+  const start = { wa_id: '9477', step: 'outlets', status: 'new', unclear_count: 1 };
+  const { lead, turns } = playFrom(start, text('தமிழ்'));
+  assert.equal(lead.lang, 'ta');
+  assert.equal(lead.step, 'outlets');
+  assert.equal(lead.unclear_count, 1); // a switch is not an unclear answer
+  assert.ok(turns[0].handled);
+  assert.equal(turns[0].send[1].type, 'buttons');
+  assert.ok(TAMIL.test(turns[0].send[1].body));
+
+  const back = playFrom(lead, text('Sinhala'));
+  assert.equal(back.lead.lang, 'si');
+  assert.equal(back.lead.step, 'outlets');
+  assert.match(back.turns[0].send[1].body, /keeyak/);
+});
+
+test('a typed answer in Tamil script moves a Singlish chat to Tamil and still counts', () => {
+  const start = { wa_id: '9477', step: 'city', status: 'new', unclear_count: 0 };
+  const { lead, turns } = playFrom(start, text('மட்டக்களப்பு'));
+  assert.equal(lead.lang, 'ta');
+  assert.equal(lead.city, 'மட்டக்களப்பு');
+  assert.equal(lead.step, 'need');
+  assert.equal(turns[0].send[0].rows[0].title, 'பில் போட (POS)');
+});
+
+test('Tamil price and person words work like the Singlish ones', () => {
+  const start = { wa_id: '9477', step: 'shop_name', status: 'new', lang: 'ta', unclear_count: 0 };
+  const price = playFrom(start, text('விலை எவ்வளவு?'));
+  assert.equal(price.lead.step, 'shop_name');
+  assert.match(price.turns[0].send[0].body, /1,000/);
+  assert.ok(TAMIL.test(price.turns[0].send[0].body));
+  const roman = playFrom(start, text('evlo price?'));
+  assert.match(roman.turns[0].send[0].body, /1,000/);
+
+  const person = playFrom(start, text('ஒரு ஆள் வேண்டும், பேச வேண்டும்'));
+  assert.equal(person.lead.step, 'human');
+  assert.equal(person.turns[0].handled, false);
+  assert.ok(TAMIL.test(person.turns[0].send[0].body));
+});
+
+test('unclear answers in a Tamil chat are asked again in Tamil, then handed over', () => {
+  const start = { wa_id: '9477', step: 'billing_users', status: 'new', lang: 'ta', unclear_count: 0 };
+  const { lead, turns } = playFrom(start, text('தெரியாது'), other());
+  assert.ok(TAMIL.test(turns[0].send[0].body));
+  assert.equal(lead.step, 'human');
+  assert.ok(TAMIL.test(turns[1].send[0].body));
 });

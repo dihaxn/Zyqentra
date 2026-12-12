@@ -210,7 +210,10 @@ WHATSAPP_PHONE_NUMBER_ID=<phone number id from API setup, not the phone number>
   saves the answers in the locked `whatsapp_leads` table. While a chat is in those questions the
   Inbox agent stays out of it. The bot stops on a chat for good when the customer asks for a
   person, gives two answers it cannot read, finishes the questions, or when you reply from the
-  WhatsApp Business app. Turn off the app's own greeting and away messages so customers do not get
+  WhatsApp Business app. It asks in Singlish, or in Tamil when the first message is in Tamil
+  script or romanised Tamil; customers can send "Tamil" or "Sinhala" at any step to switch, and the
+  answers are saved in the same Singlish values either way (the `lang` column says which). Have a
+  native Tamil speaker read the Tamil lines before switching it on. Turn off the app's own greeting and away messages so customers do not get
   both. `--lead-bot-off` stops it. Question wording and offer facts live in
   `deploy/supabase/functions/meta-webhook/lead-flow.ts`; keep them in line with zyoraerp.com.
 - Customer names, numbers and messages are stored in the content volume. Your website's privacy
