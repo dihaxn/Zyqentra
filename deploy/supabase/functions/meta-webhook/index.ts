@@ -81,7 +81,8 @@ async function loadSettings(supabaseUrl: string | undefined, key: string | null)
     whatsappAccessToken: fromEnv.whatsappAccessToken ??
       (typeof row.whatsapp_access_token === "string" && row.whatsapp_access_token ? row.whatsapp_access_token : null),
   };
-  cached = { at: Date.now(), settings };
+  // Cache only a working setup, so whatsapp-inbox.cmd sees new settings at once.
+  cached = settings.appSecret && settings.verifyToken ? { at: Date.now(), settings } : null;
   return settings;
 }
 
