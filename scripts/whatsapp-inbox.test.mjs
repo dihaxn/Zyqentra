@@ -39,3 +39,19 @@ test('finds which WhatsApp webhook fields the app is missing', () => {
   assert.equal(gap.ours, false);
   assert.equal(subscriptionGap([{ ...data[1], callback_url: url, fields: ['messages', 'smb_message_echoes'] }], url).missing.length, 0);
 });
+
+test('reads the lead-bot flags and refuses both at once', async () => {
+  const { leadBotChange } = await import('./whatsapp-inbox.mjs');
+  assert.equal(leadBotChange([]), null);
+  assert.equal(leadBotChange(['--mode', 'assisted', '--lead-bot']), 'on');
+  assert.equal(leadBotChange(['--lead-bot-off']), 'off');
+  assert.throws(() => leadBotChange(['--lead-bot', '--lead-bot-off']), /not both/);
+});
+
+test('lead-bot settings fields: token only when switched on, cleared when off, nothing otherwise', async () => {
+  const { leadBotFields } = await import('./whatsapp-inbox.mjs');
+  assert.deepEqual(leadBotFields(null, 'tok'), {});
+  assert.deepEqual(leadBotFields('on', 'tok'), { whatsapp_access_token: 'tok' });
+  assert.deepEqual(leadBotFields('off', 'tok'), { whatsapp_access_token: null });
+  assert.throws(() => leadBotFields('on', ''), /WHATSAPP_ACCESS_TOKEN is empty/);
+});

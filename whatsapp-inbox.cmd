@@ -4,6 +4,9 @@ rem Before the first run: copy the Meta App secret (app "Ceylolabs", App setting
 rem   whatsapp-inbox.cmd                 connect, keep the current reply mode
 rem   whatsapp-inbox.cmd --mode assisted connect and let short, safe replies send themselves
 rem   whatsapp-inbox.cmd --check         only report
+rem   whatsapp-inbox.cmd --mode assisted --lead-bot
+rem                                      also ask new chats the ZyoraERP lead questions, day and night
+rem   whatsapp-inbox.cmd --lead-bot-off  stop the lead questions
 setlocal
 cd /d "%~dp0"
 node scripts\whatsapp-inbox.mjs %*

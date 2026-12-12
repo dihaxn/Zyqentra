@@ -2,6 +2,9 @@
 //   node scripts/whatsapp-inbox.mjs                 (or: whatsapp-inbox.cmd)
 //   node scripts/whatsapp-inbox.mjs --mode assisted (also switch automatic replies on)
 //   node scripts/whatsapp-inbox.mjs --check         (only report, change nothing)
+//   node scripts/whatsapp-inbox.mjs --lead-bot      (also let the receiver ask new chats the
+//                                                    ZyoraERP lead questions, around the clock)
+//   node scripts/whatsapp-inbox.mjs --lead-bot-off  (stop the lead questions)
 //
 // What it does, in order:
 //   1. Takes the Meta app secret from deploy/publishing.env or, if empty there, from the clipboard
@@ -10,6 +13,10 @@
 //      meta-webhook receiver reads (meta_webhook_settings), and checks the receiver answers.
 //   3. Makes sure the Meta app listens for WhatsApp "messages" (and "smb_message_echoes").
 //   4. Subscribes the WhatsApp Business Account to the app, pointing it at the receiver.
+//   5. Sets the console's reply mode (--mode).
+//   6. With --lead-bot, copies the WhatsApp access token from deploy/publishing.env into the same
+//      locked table, so the receiver can send the lead questions; --lead-bot-off removes it.
+//      Needs deploy/supabase/whatsapp-leads.sql run once.
 // Every step can be run again safely.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -50,6 +57,24 @@ export function subscriptionGap(data, callbackUrl) {
   return { exists: Boolean(current), callback: current?.callback_url ?? null, fields, missing, ours: current?.callback_url === callbackUrl };
 }
 
+/** 'on', 'off' or null from the command line; both flags together is a mistake. */
+export function leadBotChange(args) {
+  const on = args.includes('--lead-bot');
+  const off = args.includes('--lead-bot-off');
+  if (on && off) throw new Error('Use --lead-bot or --lead-bot-off, not both.');
+  return on ? 'on' : off ? 'off' : null;
+}
+
+/** Extra settings-row fields for the lead questions. Nothing when unchanged, so older tables still work. */
+export function leadBotFields(change, accessToken) {
+  if (change === 'on') {
+    if (!accessToken) throw new Error('WHATSAPP_ACCESS_TOKEN is empty in deploy\\publishing.env.');
+    return { whatsapp_access_token: accessToken };
+  }
+  if (change === 'off') return { whatsapp_access_token: null };
+  return {};
+}
+
 function readClipboard() {
   try {
     return execFileSync('powershell.exe', ['-NoProfile', '-Command', 'Get-Clipboard -Raw'], { encoding: 'utf8' }).trim();
@@ -64,6 +89,7 @@ async function main() {
   const modeIndex = args.indexOf('--mode');
   const mode = modeIndex >= 0 ? args[modeIndex + 1] : null;
   if (mode && !['draft', 'assisted'].includes(mode)) throw new Error('--mode must be draft or assisted.');
+  const leadBot = leadBotChange(args);
 
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const envPath = join(root, 'deploy', 'publishing.env');
@@ -121,10 +147,14 @@ async function main() {
         app_secret: appSecret,
         verify_token: env.META_WEBHOOK_VERIFY_TOKEN,
         whatsapp_phone_number_id: env.WHATSAPP_PHONE_NUMBER_ID,
+        ...leadBotFields(leadBot, env.WHATSAPP_ACCESS_TOKEN),
         updated_at: new Date().toISOString(),
       }),
     });
-    if (!saved.ok) throw new Error(`Could not save the receiver settings in Supabase (HTTP ${saved.status}). Was meta-webhook-events.sql run?`);
+    if (!saved.ok) {
+      const hint = leadBot ? 'Were meta-webhook-events.sql and whatsapp-leads.sql run?' : 'Was meta-webhook-events.sql run?';
+      throw new Error(`Could not save the receiver settings in Supabase (HTTP ${saved.status}). ${hint}`);
+    }
     ok('settings saved in Supabase');
   }
   const status = await (await fetch(callbackUrl)).text();
@@ -184,6 +214,12 @@ async function main() {
   ok(now === 'assisted'
     ? 'assisted: short, safe replies send themselves; prices, orders and anything unusual wait for you'
     : 'draft: the agent writes every reply, you press Send reply on the Inbox page');
+
+  // 6. Lead questions
+  say('6. ZyoraERP lead questions');
+  if (leadBot === 'on' && !checkOnly) ok('on: new chats get the lead questions from the receiver, answers go to the whatsapp_leads table. Turn off the greeting and away messages in the WhatsApp Business app.');
+  else if (leadBot === 'off' && !checkOnly) ok('off: the receiver only passes messages to the Inbox');
+  else say('  --   unchanged (add --lead-bot to switch them on, --lead-bot-off to stop them)');
   say('Done. Restart the console so it picks up the settings.');
 }
 

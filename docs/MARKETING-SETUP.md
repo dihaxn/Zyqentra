@@ -203,6 +203,16 @@ WHATSAPP_PHONE_NUMBER_ID=<phone number id from API setup, not the phone number>
   you to answer from the app.
 - The inbox only works while the console is running. For an always-on inbox, run Zyqentra on a
   small server (`docs/DEPLOYMENT.md`) and use an API key for the agents, not the Pro/Max plan token.
+- **ZyoraERP lead questions** (`whatsapp-inbox.cmd --mode assisted --lead-bot`, after running
+  `deploy/supabase/whatsapp-leads.sql` once): the receiver itself asks every new chat on the
+  number a few questions (shop type, name, outlets, billing users, city, main need), then offers
+  the free trial link or a demo time. It runs day and night, even while the console is off, and
+  saves the answers in the locked `whatsapp_leads` table. While a chat is in those questions the
+  Inbox agent stays out of it. The bot stops on a chat for good when the customer asks for a
+  person, gives two answers it cannot read, finishes the questions, or when you reply from the
+  WhatsApp Business app. Turn off the app's own greeting and away messages so customers do not get
+  both. `--lead-bot-off` stops it. Question wording and offer facts live in
+  `deploy/supabase/functions/meta-webhook/lead-flow.ts`; keep them in line with zyoraerp.com.
 - Customer names, numbers and messages are stored in the content volume. Your website's privacy
   policy should say that messages are handled with the help of an assistant; Meta asks for a
   privacy policy URL on the app.
