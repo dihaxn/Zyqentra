@@ -133,8 +133,10 @@ In your Supabase project:
 1. Run `deploy/supabase/meta-webhook-events.sql` in the SQL editor.
 2. Deploy `deploy/supabase/functions/meta-webhook` as an Edge Function named `meta-webhook`
    with JWT verification **off** (Meta signs requests its own way; the function checks that).
-3. Set the function's secrets: `META_APP_SECRET` (Meta app, App settings, Basic) and
-   `META_WEBHOOK_VERIFY_TOKEN` (any long random string).
+3. Give it the Meta app secret and verify token. Either set them as the function's secrets
+   (`META_APP_SECRET` from Meta app, App settings, Basic; `META_WEBHOOK_VERIFY_TOKEN`, any long
+   random string), or let `whatsapp-inbox.cmd` store them in the locked `meta_webhook_settings`
+   table (see 7d). Opening the callback URL in a browser shows `ready` once it is set up.
 
 Console settings:
 
@@ -175,6 +177,13 @@ WhatsApp app:
 Then, in the Meta app, WhatsApp, API setup: register the number, add a payment method, subscribe
 the WhatsApp Business Account to `messages` (and `smb_message_echoes` with coexistence).
 
+The quick way, once `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and the Supabase values
+are in `deploy/publishing.env`: copy the App secret (Meta app, App settings, Basic, Show), then
+double-click `whatsapp-inbox.cmd`. It saves the secret, sets up the receiver, makes the app listen
+for `messages` and `smb_message_echoes`, subscribes the business account and restarts the console.
+`whatsapp-inbox.cmd --mode assisted` also turns on automatic safe replies; `--check` only reports.
+The receiver drops WhatsApp messages for any other number on the same Meta app.
+
 Console settings:
 
 ```
@@ -194,6 +203,19 @@ WHATSAPP_PHONE_NUMBER_ID=<phone number id from API setup, not the phone number>
   you to answer from the app.
 - The inbox only works while the console is running. For an always-on inbox, run Zyqentra on a
   small server (`docs/DEPLOYMENT.md`) and use an API key for the agents, not the Pro/Max plan token.
+- **ZyoraERP lead questions** (`whatsapp-inbox.cmd --mode assisted --lead-bot`, after running
+  `deploy/supabase/whatsapp-leads.sql` once): the receiver itself asks every new chat on the
+  number a few questions (shop type, name, outlets, billing users, city, main need), then offers
+  the free trial link or a demo time. It runs day and night, even while the console is off, and
+  saves the answers in the locked `whatsapp_leads` table. While a chat is in those questions the
+  Inbox agent stays out of it. The bot stops on a chat for good when the customer asks for a
+  person, gives two answers it cannot read, finishes the questions, or when you reply from the
+  WhatsApp Business app. It asks in Singlish, or in Tamil when the first message is in Tamil
+  script or romanised Tamil; customers can send "Tamil" or "Sinhala" at any step to switch, and the
+  answers are saved in the same Singlish values either way (the `lang` column says which). Have a
+  native Tamil speaker read the Tamil lines before switching it on. Turn off the app's own greeting and away messages so customers do not get
+  both. `--lead-bot-off` stops it. Question wording and offer facts live in
+  `deploy/supabase/functions/meta-webhook/lead-flow.ts`; keep them in line with zyoraerp.com.
 - Customer names, numbers and messages are stored in the content volume. Your website's privacy
   policy should say that messages are handled with the help of an assistant; Meta asks for a
   privacy policy URL on the app.
