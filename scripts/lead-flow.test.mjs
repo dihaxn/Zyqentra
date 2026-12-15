@@ -81,7 +81,7 @@ test('a price question gets the price and the same question again', () => {
   const { lead, turns } = play(text('Hi'), text('mila kiyada?'));
   assert.equal(lead.step, 'shop_type');
   assert.ok(turns[1].handled);
-  assert.match(turns[1].send[0].body, /1,000/);
+  assert.match(turns[1].send[0].body, /Rs\. 800/);
   assert.equal(turns[1].send[1].type, 'list');
 });
 
@@ -262,10 +262,10 @@ test('Tamil price and person words work like the Singlish ones', () => {
   const start = { wa_id: '9477', step: 'shop_name', status: 'new', lang: 'ta', unclear_count: 0 };
   const price = playFrom(start, text('விலை எவ்வளவு?'));
   assert.equal(price.lead.step, 'shop_name');
-  assert.match(price.turns[0].send[0].body, /1,000/);
+  assert.match(price.turns[0].send[0].body, /Rs\. 800/);
   assert.ok(TAMIL.test(price.turns[0].send[0].body));
   const roman = playFrom(start, text('evlo price?'));
-  assert.match(roman.turns[0].send[0].body, /1,000/);
+  assert.match(roman.turns[0].send[0].body, /Rs\. 800/);
 
   const person = playFrom(start, text('ஒரு ஆள் வேண்டும், பேச வேண்டும்'));
   assert.equal(person.lead.step, 'human');

@@ -14,8 +14,9 @@
 // Answers are saved in the Singlish option titles whatever the language, so the lead table reads
 // the same for every lead. The Tamil wording needs a native speaker's check before it goes live.
 //
-// Offer facts here must match zyoraerp.com: 30 days free, no card, Rs. 1,000 a month or
-// Rs. 10,000 a year. SMS and email receipts need a messages plan.
+// Offer facts here must match zyoraerp.com: 30 days free, no card, then Starter at Rs. 800 a
+// month or Rs. 6,000 a year, or Retail Core (one shop) at Rs. 2,500 a month or Rs. 20,000 a year.
+// SMS and email receipts need a messages plan.
 
 export type Step =
   | "shop_type"
@@ -113,7 +114,7 @@ const TEXT = {
       "Ayubowan! ZyoraERP gana ahuwata sthuthi. Oyage kadeta hariyana vidiyata set up karanna podi prashna kihipayak ahannam. " +
       "Dina 30k nomile try karanna puluwan, card ekak ona na.\nதமிழில் தொடர \"தமிழ்\" என்று அனுப்புங்கள்.",
     switched: "Hari, Sinhalen katha karamu.",
-    price: "Starter plan eka masayakata Rs. 1,000 yi, nathnam awuruddata Rs. 10,000. Mulin dina 30k nomile, card ekak ona na.",
+    price: "Starter plan eka masayakata Rs. 800 yi, nathnam awuruddata Rs. 6,000. Ek kadayakata Retail Core plan eka masayakata Rs. 2,500, nathnam awuruddata Rs. 20,000. Mulin dina 30k nomile, card ekak ona na.",
     human: "Hari, api ikmanatama oyata reply karannam.",
     handover: "Sthuthi! Api ikmanatama oyata reply karannam.",
     trial: (link: string) => `Me link eken Start free trial click karala shop eka hadanna: ${link}\nAda dawasema patan ganna puluwan. Udaw ona nam mata kiyanna.`,
@@ -133,7 +134,7 @@ const TEXT = {
       "வணக்கம்! ZyoraERP பற்றி கேட்டதற்கு நன்றி. உங்கள் கடைக்கு ஏற்றபடி அமைக்க சில சிறிய கேள்விகள் கேட்கிறோம். " +
       "30 நாட்கள் இலவசமாகப் பயன்படுத்தலாம், கார்டு தேவையில்லை.\nSinhalen katha karanna \"Sinhala\" kiyala ewanna.",
     switched: "சரி, தமிழில் தொடர்வோம்.",
-    price: "Starter திட்டம் மாதத்துக்கு Rs. 1,000, அல்லது வருடத்துக்கு Rs. 10,000. முதல் 30 நாட்கள் இலவசம், கார்டு தேவையில்லை.",
+    price: "Starter திட்டம் மாதத்துக்கு Rs. 800, அல்லது வருடத்துக்கு Rs. 6,000. ஒரு கடைக்கான Retail Core திட்டம் மாதத்துக்கு Rs. 2,500, அல்லது வருடத்துக்கு Rs. 20,000. முதல் 30 நாட்கள் இலவசம், கார்டு தேவையில்லை.",
     human: "சரி, விரைவில் உங்களுக்குப் பதில் அனுப்புகிறோம்.",
     handover: "நன்றி! விரைவில் உங்களுக்குப் பதில் அனுப்புகிறோம்.",
     trial: (link: string) => `இந்த லிங்கில் Start free trial அழுத்தி உங்கள் கடையை உருவாக்கலாம்: ${link}\nஇன்றே தொடங்கலாம். உதவி தேவைப்பட்டால் சொல்லுங்கள்.`,
